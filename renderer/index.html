@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>CraftMind</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #121215;
+      --surface2: #18181c;
+      --border: #27272a;
+      --accent: #10b981;
+      --accent-hi: #34d399;
+      --accent-dk: #059669;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .end { justify-content: flex-end; }
+    .spacer { flex: 1; }
+
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      gap: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .brand svg { width: 34px; height: 34px; }
+
+    .nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-btn {
+      display: flex; align-items: center; gap: 10px;
+      background: none; border: 1px solid transparent;
+      color: var(--muted); padding: 9px 10px; border-radius: 8px;
+      cursor: pointer; text-align: left; font: inherit;
+    }
+    .nav-btn:hover { background: var(--surface2); color: var(--text); }
+    .nav-btn.active { background: var(--surface2); color: var(--accent-hi); border-color: var(--border); }
+
+    .partners { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+    .partner {
+      border: 1px solid var(--border); background: var(--surface2);
+      border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .partner h4 {
+      font-size: 11px; color: var(--muted); font-weight: 600;
+      text-transform: uppercase; letter-spacing: .05em;
+    }
+    .partner p { font-size: 13px; }
+
+    .link {
+      background: none; border: none; color: var(--muted); font: inherit;
+      cursor: pointer; text-align: left; padding: 4px 2px;
+    }
+    .link:hover { color: var(--accent-hi); }
+
+    .btn {
+      border: none; border-radius: 8px; padding: 9px 14px;
+      font: inherit; font-weight: 600; cursor: pointer;
+    }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn.primary { background: var(--accent); color: #042f2e; }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hi); }
+    .btn.danger { background: var(--danger); color: #fff; }
+    .btn.ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn.ghost:hover { border-color: var(--accent-dk); }
+    .btn.sm { padding: 6px 10px; font-size: 12px; }
+    .icon-btn {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px; cursor: pointer; display: flex;
+    }
+
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+    .topbar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 14px 22px; border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      font-size: 12px; color: var(--accent-hi);
+      border: 1px solid var(--accent-dk); background: rgba(16,185,129,.08);
+      padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+    }
+    .pill {
+      font-size: 12px; font-weight: 600; padding: 5px 10px;
+      border-radius: 999px; border: 1px solid var(--border);
+    }
+    .pill.live { color: var(--accent-hi); border-color: var(--accent-dk); background: rgba(16,185,129,.1); }
+    .pill.off { color: var(--muted); }
+
+    .tunnel {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 8px;
+    }
+    .tunnel code { font-family: ui-monospace, monospace; font-size: 12.5px; color: var(--text); }
+
+    .view {
+      flex: 1; display: flex; flex-direction: column; gap: 14px;
+      padding: 20px 22px; min-height: 0; overflow: auto;
+    }
+
+    .prompt-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .prompt-card label { font-size: 13px; color: var(--muted); }
+    textarea, input[type="text"], .admin-row input {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; font: inherit; resize: vertical; outline: none;
+    }
+    textarea:focus, .admin-row input:focus { border-color: var(--accent); }
+
+    #console {
+      flex: 1; min-height: 260px; background: #000;
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; overflow: auto;
+      font-family: ui-monospace, Consolas, monospace; font-size: 12.5px;
+      color: #d4d4d8; line-height: 1.55;
+    }
+    #console .err { color: var(--danger); }
+    #console .sys { color: var(--accent-hi); }
+    #console .usr { color: var(--text); font-weight: 600; }
+
+    .admin-row { display: flex; gap: 8px; }
+    .admin-row input { flex: 1; }
+
+    .list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .list li {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, monospace;
+    }
+
+    .logbox {
+      background: #000; border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; min-height: 300px; white-space: pre-wrap;
+      font-family: ui-monospace, monospace; font-size: 12.5px; color: var(--accent-hi);
+    }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      background: var(--surface2); border: 1px solid var(--accent-dk);
+      color: var(--text); padding: 10px 14px; border-radius: 8px; font-size: 13px;
+    }
+    .toast.error { border-color: var(--danger); }
+  </style>
+</head>
+<body>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <svg viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="256" height="256" rx="56" fill="#121215"/>
+        <rect x="4" y="4" width="248" height="248" rx="52" stroke="#10B981" stroke-opacity="0.5" stroke-width="6"/>
+        <path d="M128 48L196 87L128 126L60 87L128 48Z" fill="#34D399"/>
+        <path d="M60 87L128 126V204L60 165V87Z" fill="#10B981"/>
+        <path d="M196 87L128 126V204L196 165V87Z" fill="#059669"/>
+        <path d="M128 66C128 78 136 87 148 87C136 87 128 96 128 108C128 96 120 87 108 87C120 87 128 78 128 66Z" fill="#09090B"/>
+      </svg>
+      CraftMind
+    </div>
+
+    <nav class="nav">
+      <button class="nav-btn active" data-view="view-server"><span data-icon="server"></span>Sunucu &amp; AI</button>
+      <button class="nav-btn" data-view="view-plugins"><span data-icon="plug"></span>Eklentiler</button>
+      <button class="nav-btn" data-view="view-log"><span data-icon="log"></span>İşlem Logu</button>
+      <button class="nav-btn" data-view="view-settings"><span data-icon="sliders"></span>Ayarlar</button>
+    </nav>
+
+    <div class="partners">
+      <div class="partner">
+        <h4>Hosting Partneri</h4>
+        <p>Sunucunu 7/24 açık tut.</p>
+        <div class="row">
+          <button class="btn ghost sm" data-ext="hosting">7/24 Barındır</button>
+          <button class="btn primary sm" data-ext="hosting">Sponsor Ol</button>
+        </div>
+      </div>
+      <div class="partner">
+        <h4>AI Altyapı Partneri</h4>
+        <p>Yapay zeka altyapımızı destekle.</p>
+        <div class="row">
+          <button class="btn primary sm" data-ext="ai">Sponsor Ol</button>
+        </div>
+      </div>
+      <button class="link" data-ext="support">Hata Bildir</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <span class="badge" id="ramBadge">Yükleniyor...</span>
+      <span class="pill off" id="statusPill">Çevrimdışı</span>
+      <span class="muted" id="versionTag"></span>
+
+      <div class="tunnel">
+        <span class="muted">TCP Tünel</span>
+        <code id="tunnelAddr" data-addr="">Tünel kapalı</code>
+        <button class="icon-btn" id="copyBtn" title="Kopyala"><span data-icon="copy"></span></button>
+        <button class="btn ghost sm" id="tunnelBtn">Tüneli Başlat</button>
+      </div>
+
+      <div class="spacer"></div>
+      <button class="btn primary" id="toggleBtn">Başlat</button>
+    </header>
+
+    <section class="view" id="view-server">
+      <div class="prompt-card">
+        <label for="promptInput">Ne yapmak istersin?</label>
+        <textarea id="promptInput" rows="3" maxlength="500"
+                  placeholder="Örn: 1.20.4 sürümünde hard zorlukta, EssentialsX'li bir sunucu kur"></textarea>
+        <div class="row end">
+          <button class="btn primary" id="promptBtn">Gönder</button>
+        </div>
+      </div>
+
+      <div id="console"></div>
+
+      <div class="admin-row">
+        <input type="text" id="adminInput"
+               placeholder="Canlı komut: Türkçe yaz (ör. Ahmet'i op yap). Ham komut için / ile başla." />
+        <button class="btn primary" id="adminBtn">Gönder</button>
+      </div>
+    </section>
+
+    <section class="view hidden" id="view-plugins">
+      <h3>Kurulu Eklentiler</h3>
+      <ul class="list" id="pluginList"></ul>
+    </section>
+
+    <section class="view hidden" id="view-log">
+      <h3>İşlem Logu</h3>
+      <pre class="logbox" id="logText"></pre>
+    </section>
+
+    <section class="view hidden" id="view-settings">
+      <div class="card">
+        <div class="setting">
+          <div>
+            <div>Anonim kullanım istatistiklerini paylaş</div>
+            <div class="muted" style="font-size:12px">Kişisel veri gönderilmez, yalnızca sayaçlar.</div>
+          </div>
+          <input type="checkbox" id="setTelemetry" />
+        </div>
+        <div class="setting">
+          <div>
+            <div>Kapatınca sistem tepsisine küçült</div>
+            <div class="muted" style="font-size:12px">Sunucu arka planda çalışmaya devam eder.</div>
+          </div>
+          <input type="checkbox" id="setTray" />
+        </div>
+      </div>
+      <div class="card">
+        <div class="muted" id="sysInfo"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

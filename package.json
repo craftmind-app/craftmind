@@ -1,0 +1,46 @@
+{
+  "name": "craftmind",
+  "version": "1.0.0",
+  "description": "Türkçe doğal dil ile Minecraft sunucusu kurma ve yönetme aracı",
+  "main": "electron/main.js",
+  "author": "CraftMind",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build:linux": "electron-builder --linux AppImage",
+    "build:win": "electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "@xhayper/discord-rpc": "^1.2.0"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "dev.craftmind.app",
+    "productName": "CraftMind",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": ["AppImage"],
+      "icon": "assets/icon.png",
+      "category": "Game"
+    },
+    "win": {
+      "target": ["nsis"],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
