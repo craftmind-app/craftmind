@@ -45,7 +45,7 @@ En güncel kararlı sürümü işletim sistemine göre **[Releases](https://gith
 
 ## 🛠️ Geliştirme Ortamında Çalıştırma (Build from Source)
 
-Projeyi kendi bilgisayarında derlemek için **Node.js (v18+)** ve **Rust / Cargo** kurulu olmalıdır:
+Projeyi kendi bilgisayarında derlemek için **Node.js (v18+)** ve **Electron.js** kurulu olmalıdır:
 
 ```bash
 # 1. Depoyu klonla
