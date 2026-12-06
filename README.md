@@ -8,7 +8,7 @@
 
   <p>
     <a href="https://craftmind-app.xyz"><strong>🌐 Resmi Web Sitesi (craftmind-app.xyz)</strong></a> •
-    <a href="https://craftmind-app.xyz"><strong>⬇️ İndir (Windows & Linux)</strong></a> •
+    <a href="https://github.com/craftmind-app/craftmind/releases"><strong>⬇️ İndir (Windows & Linux)</strong></a> •
     <a href="#lisans--license"><strong>⚖️ Lisans</strong></a>
   </p>
 
@@ -31,7 +31,7 @@
 
 ## 📦 Kurulum ve İndirme
 
-En güncel kararlı sürümü işletim sistemine göre **[Releases](https://github.com)** sayfasından veya **[craftmind-app.xyz](https://craftmind-app.xyz)** üzerinden indirebilirsin:
+En güncel kararlı sürümü işletim sistemine göre **[Releases](https://github.com/craftmind-app/craftmind/releases)** sayfasından veya **[craftmind-app.xyz](https://craftmind-app.xyz)** üzerinden indirebilirsin:
 
 | İşletim Sistemi | Dosya Formatı | Kurulum Notu |
 | :--- | :--- | :--- |
