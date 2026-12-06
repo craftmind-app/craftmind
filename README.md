@@ -12,10 +12,7 @@
     <a href="#lisans--license"><strong>⚖️ Lisans</strong></a>
   </p>
 
-  ![Version](https://shields.io)
-  ![Platform](https://shields.io)
-  ![Tech](https://shields.io)
-  ![License](https://shields.io)
+
 
 </div>
 
