@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="assets/icon.svg" width="84" alt="CraftMind Logo" /> -->
+  <img src="assets/icon.svg" width="84" alt="CraftMind Logo" /> 
 
   <h1>CraftMind</h1>
   <p><strong>Sıra Beklemeye Son! 10 Saniyede Yapay Zeka Destekli Minecraft Sunucun Hazır.</strong></p>
