@@ -2,43 +2,42 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, shell, nativeImage } = require(
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
-const { spawn } = require("child_process");
 const { randomUUID } = require("crypto");
+const { spawn } = require("child_process");
 
-const WORKER_URL = "https://craftmind-api.erendev.workers.dev";
-const DISCORD_CLIENT_ID = "1579157105590534269";
-const HOSTING_URL = "https://craftmind-app.xyz/hosting";
-const AI_PARTNER_URL = "https://craftmind-app.xyz/ai";
-const SUPPORT_URL = "https://craftmind-app.xyz/destek";
-const SERVER_PORT = 25565;
-const USER_AGENT = "CraftMind/1.0.0";
-const DEFAULT_VERSION = "1.20.4";
+const C = require("./lib/config");
+const { sleep, writeAtomic } = require("./lib/util");
+const profiles = require("./lib/profiles");
+const server = require("./lib/server");
+const install = require("./lib/install");
+const cfg = require("./lib/aiConfig");
+const ai = require("./lib/ai");
+const backups = require("./lib/backups");
+const players = require("./lib/players");
+const spark = require("./lib/spark");
+const modpack = require("./lib/modpack");
+const discord = require("./lib/discord");
 
 const TOTAL_RAM_GB = os.totalmem() / 1024 ** 3;
 const LOW_RAM = TOTAL_RAM_GB <= 4.5;
+const PLAN_TYPES = ["YAML_EDIT", "LUCKPERMS", "COMMAND"];
 
 let mainWindow = null;
 let tray = null;
 let rpc = null;
 let rpcReady = false;
-let serverProcess = null;
-let serverStartedAt = null;
-let serverVersion = DEFAULT_VERSION;
 let tunnelProcess = null;
 let tunnelAddress = null;
 let isQuitting = false;
 let lastAutoFix = 0;
-const consoleBuffer = [];
 let settings = { telemetry: true, hideToTray: true, clientId: null };
+let installing = false;
 
-const dataDir = () => app.getPath("userData");
-const serverDir = () => path.join(dataDir(), "server");
-const pluginsDir = () => path.join(serverDir(), "plugins");
-const jarPath = () => path.join(serverDir(), "paper.jar");
-const logFile = () => path.join(serverDir(), "action_log.txt");
-const metaFile = () => path.join(serverDir(), "craftmind.json");
-const settingsFile = () => path.join(dataDir(), "settings.json");
+const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 const iconPath = () => path.join(__dirname, "..", "assets", "icon.png");
+const activeDir = () => profiles.activeDir();
+const logFile = () => path.join(activeDir(), "action_log.txt");
+const memoryArgs = () => (LOW_RAM ? ["-Xms1G", "-Xmx1536M"] : ["-Xms2G", "-Xmx4G"]);
 
 function loadSettings() {
   try {
@@ -51,23 +50,11 @@ function loadSettings() {
 }
 
 function saveSettings() {
-  fs.mkdirSync(dataDir(), { recursive: true });
-  fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
-}
-
-function loadMeta() {
-  try {
-    serverVersion = JSON.parse(fs.readFileSync(metaFile(), "utf8")).version || DEFAULT_VERSION;
-  } catch {}
-}
-
-function saveMeta() {
-  fs.mkdirSync(serverDir(), { recursive: true });
-  fs.writeFileSync(metaFile(), JSON.stringify({ version: serverVersion }, null, 2));
+  writeAtomic(settingsFile(), JSON.stringify(settings, null, 2));
 }
 
 function logAction(text) {
-  fs.mkdirSync(serverDir(), { recursive: true });
+  fs.mkdirSync(activeDir(), { recursive: true });
   const time = new Date().toLocaleTimeString("tr-TR", { hour12: false });
   const entry = `[${time}] ${text}`;
   fs.appendFileSync(logFile(), entry + "\n");
@@ -82,238 +69,76 @@ function readActionLog(max = 4000) {
   }
 }
 
-async function fetchJson(url) {
-  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
-  if (!res.ok) throw new Error(`İstek başarısız (${res.status}): ${url}`);
-  return res.json();
-}
-
-async function downloadTo(url, file) {
-  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
-  if (!res.ok) throw new Error(`İndirme hatası (${res.status})`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-}
-
-async function ensurePaper(version) {
-  if (!/^\d+\.\d+(\.\d+)?$/.test(version)) throw new Error("Geçersiz sürüm");
-  fs.mkdirSync(serverDir(), { recursive: true });
-
-  const builds = await fetchJson(`https://fill.papermc.io/v3/projects/paper/versions/${version}/builds`);
-  const latest = builds.find((b) => b.channel === "STABLE") ?? builds[0];
-  if (!latest) throw new Error(`Paper ${version} için build bulunamadı`);
-
-  await downloadTo(latest.downloads["server:default"].url, jarPath());
-
-  fs.writeFileSync(path.join(serverDir(), "eula.txt"), "eula=true\n");
-  serverVersion = version;
-  saveMeta();
-}
-
-async function installPlugin(slug) {
-  if (!/^[a-z0-9-_]{1,64}$/i.test(slug)) throw new Error(`Geçersiz eklenti adı: ${slug}`);
-  fs.mkdirSync(pluginsDir(), { recursive: true });
-
-  const loaders = encodeURIComponent(JSON.stringify(["paper"]));
-  const versions = encodeURIComponent(JSON.stringify([serverVersion]));
-  const list = await fetchJson(
-    `https://api.modrinth.com/v2/project/${slug}/version?loaders=${loaders}&game_versions=${versions}`
-  );
-  if (!list.length) throw new Error(`${slug} için ${serverVersion} uyumlu sürüm yok`);
-
-  const file = list[0].files.find((f) => f.primary) ?? list[0].files[0];
-  await downloadTo(file.url, path.join(pluginsDir(), file.filename));
-  return file.filename;
-}
-
-function listPlugins() {
-  try {
-    return fs.readdirSync(pluginsDir()).filter((f) => f.endsWith(".jar"));
-  } catch {
-    return [];
-  }
-}
-
-function updateProperties(changes) {
-  fs.mkdirSync(serverDir(), { recursive: true });
-  const file = path.join(serverDir(), "server.properties");
-  const map = new Map();
-
-  if (fs.existsSync(file)) {
-    for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
-      const i = line.indexOf("=");
-      if (i > 0 && !line.startsWith("#")) map.set(line.slice(0, i), line.slice(i + 1));
-    }
-  }
-
-  if (LOW_RAM) map.set("view-distance", "6");
-  for (const [k, v] of Object.entries(changes)) map.set(k, String(v));
-
-  fs.writeFileSync(file, [...map].map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
-}
-
 function sendTelemetry(payload) {
-  if (!settings.telemetry || WORKER_URL.includes("YOUR-WORKER")) return;
-  fetch(`${WORKER_URL}/telemetry`, {
+  if (!settings.telemetry) return;
+  fetch(`${C.WORKER_URL}/telemetry`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...payload, client_id: settings.clientId }),
   }).catch(() => {});
 }
 
-async function callAI(userPrompt, extraContext = "") {
-  const actionLog = readActionLog(3000) + (extraContext ? `\n--- KONSOL ---\n${extraContext}` : "");
-  const res = await fetch(`${WORKER_URL}/ai`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ userPrompt: userPrompt.slice(0, 500), actionLog }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "AI hatası");
-  return data;
+async function buildPlan(result) {
+  const summary = typeof result.summary === "string" ? result.summary.slice(0, 500) : "";
+
+  if (result.action === "YAML_EDIT") {
+    const p = cfg.proposeYamlEdit(result.file, result.content);
+    return ai.createPlan({ ...p, summary });
+  }
+  if (result.action === "LUCKPERMS") {
+    const commands = ai.validateCommands(result.commands, "lp");
+    return ai.createPlan({ type: "COMMANDS", title: "LuckPerms izin planı", commands, summary });
+  }
+  if (result.action === "COMMAND") {
+    const commands = ai.validateCommands(result.commands, "any");
+    return ai.createPlan({ type: "COMMANDS", title: "Konsol komutları", commands, summary });
+  }
+  throw new Error("Bu işlem için plan oluşturulamadı");
 }
 
-async function applyAI(result) {
-  const { action, version, properties, plugins, commands } = result;
+async function applyDirect(result) {
+  const dir = activeDir();
+  const profile = profiles.active();
+  const props = result.properties && typeof result.properties === "object" ? result.properties : {};
+  const plugins = Array.isArray(result.plugins) ? result.plugins : [];
 
-  if (action === "COMMAND") {
-    if (!serverProcess) throw new Error("Sunucu çalışmıyor");
-    commands.forEach(sendCommand);
-    return;
-  }
-
-  if (action === "CREATE") {
-    if (serverProcess) throw new Error("Önce sunucuyu durdurun");
+  if (result.action === "CREATE") {
+    if (server.isRunning()) throw new Error("Önce sunucuyu durdurun");
+    const version = result.version || profile.version;
     logAction(`Paper ${version} indiriliyor...`);
-    await ensurePaper(version);
+    await install.ensurePaper(dir, version);
+    profiles.update(profile.id, { version });
     logAction(`Paper ${version} kuruldu, EULA kabul edildi`);
-
-    updateProperties(properties);
-    for (const p of plugins) {
-      logAction(`Eklenti kuruldu: ${await installPlugin(p)}`);
+    install.updateProperties(dir, props, LOW_RAM);
+    for (const slug of plugins) {
+      logAction(`Eklenti kuruldu: ${await install.installPlugin(dir, version, slug)}`);
     }
-
     sendTelemetry({ event: "server_created" });
     startServer();
     return;
   }
 
-  if (Object.keys(properties).length) {
-    updateProperties(properties);
-    logAction(`server.properties güncellendi: ${Object.keys(properties).join(", ")}`);
-    if (serverProcess) logAction("Ayar değişikliği için sunucuyu yeniden başlatın");
+  if (Object.keys(props).length) {
+    install.updateProperties(dir, props, LOW_RAM);
+    logAction(`server.properties güncellendi: ${Object.keys(props).join(", ")}`);
+    if (server.isRunning()) logAction("Ayar değişikliği için sunucuyu yeniden başlatın");
   }
-
-  for (const p of plugins) {
-    logAction(`Eklenti kuruldu: ${await installPlugin(p)}`);
-    if (serverProcess) logAction("Eklenti için sunucuyu yeniden başlatın");
+  for (const slug of plugins) {
+    logAction(`Eklenti kuruldu: ${await install.installPlugin(dir, profile.version, slug)}`);
+    if (server.isRunning()) logAction("Eklenti için sunucuyu yeniden başlatın");
   }
-
-  if (serverProcess && commands.length) commands.forEach(sendCommand);
 }
 
 function startServer() {
-  if (serverProcess) return;
-  if (!fs.existsSync(jarPath())) throw new Error("Önce bir sunucu oluşturun");
-
-  const memory = LOW_RAM ? ["-Xms1G", "-Xmx1536M"] : ["-Xms2G", "-Xmx4G"];
-  serverProcess = spawn("java", [...memory, "-jar", "paper.jar", "nogui"], { cwd: serverDir() });
-  serverStartedAt = Date.now();
-
-  const handleChunk = (chunk) =>
-    chunk.toString().split(/\r?\n/).filter(Boolean).forEach(onServerLine);
-
-  serverProcess.stdout.on("data", handleChunk);
-  serverProcess.stderr.on("data", handleChunk);
-
-  serverProcess.on("error", (err) => {
-    logAction(`Java başlatılamadı: ${err.message}`);
-    serverProcess = null;
-    broadcastStatus();
-  });
-
-  serverProcess.on("exit", (code) => {
-    const minutes = Math.round((Date.now() - serverStartedAt) / 60000);
-    if (minutes > 0) sendTelemetry({ event: "uptime_minutes", minutes });
-    logAction(`Sunucu durdu (kod ${code})`);
-    serverProcess = null;
-    serverStartedAt = null;
-    broadcastStatus();
-    updatePresence();
-  });
-
-  logAction(`Sunucu başlatıldı (Paper ${serverVersion}, ${LOW_RAM ? "akıllı mod" : "standart mod"})`);
-  broadcastStatus();
+  const profile = profiles.active();
+  const dir = activeDir();
+  if (installing) throw new Error("Mod paketi kurulumu sürüyor, lütfen bekleyin");
+  if (!modpack.isInstalled(dir, profile.loader)) throw new Error("Önce bir sunucu oluşturun");
+  install.updateProperties(dir, { "server-port": profile.port }, LOW_RAM);
+  server.start(dir, memoryArgs(), modpack.launchArgs(dir, profile.loader));
+  logAction(`Sunucu başlatıldı (${profile.name}, ${profile.loader} ${profile.version}, ${LOW_RAM ? "akıllı mod" : "standart mod"})`);
+  discord.notify("Sunucu başladı", `**${profile.name}** · ${profile.loader} ${profile.version}`, 0x10b981);
   updatePresence();
-}
-
-function stopServer() {
-  if (!serverProcess) return;
-  serverProcess.stdin.write("stop\n");
-  const proc = serverProcess;
-  setTimeout(() => {
-    if (proc && !proc.killed && proc.exitCode === null) proc.kill();
-  }, 20000);
-}
-
-function sendCommand(cmd) {
-  if (!serverProcess) throw new Error("Sunucu çalışmıyor");
-  const clean = String(cmd).replace(/[\r\n]/g, "").slice(0, 200);
-  serverProcess.stdin.write(clean + "\n");
-  logAction(`Komut: ${clean}`);
-}
-
-function onServerLine(line) {
-  consoleBuffer.push(line);
-  if (consoleBuffer.length > 200) consoleBuffer.shift();
-  mainWindow?.webContents.send("console:line", line);
-
-  const isError = /ERROR|Exception/.test(line);
-  if (isError && serverProcess && Date.now() - lastAutoFix > 60000) {
-    lastAutoFix = Date.now();
-    logAction("Konsol hatası algılandı, AI analiz ediyor");
-    const context = consoleBuffer.slice(-20).join("\n");
-    callAI("Son konsol hatalarını analiz et ve çözüm aksiyonu üret", context)
-      .then(applyAI)
-      .catch((err) => logAction(`Hata çözücü: ${err.message}`));
-  }
-}
-
-function startTunnel() {
-  if (tunnelProcess) return;
-
-  tunnelProcess = spawn("ssh", [
-    "-p", "443",
-    "-o", "StrictHostKeyChecking=no",
-    "-R0:localhost:" + SERVER_PORT,
-    "tcp@free.pinggy.io",
-  ]);
-
-  const handleChunk = (chunk) => {
-    const match = chunk.toString().match(/tcp:\/\/([a-z0-9.-]+:\d+)/i);
-    if (match && !tunnelAddress) {
-      tunnelAddress = match[1];
-      broadcastStatus();
-    }
-  };
-
-  tunnelProcess.stdout.on("data", handleChunk);
-  tunnelProcess.stderr.on("data", handleChunk);
-
-  tunnelProcess.on("error", (err) => {
-    logAction(`Tünel başlatılamadı: ${err.message}`);
-    tunnelProcess = null;
-    tunnelAddress = null;
-    broadcastStatus();
-  });
-
-  tunnelProcess.on("exit", () => {
-    tunnelProcess = null;
-    tunnelAddress = null;
-    broadcastStatus();
-  });
-
-  broadcastStatus();
 }
 
 function stopTunnel() {
@@ -324,11 +149,95 @@ function stopTunnel() {
   broadcastStatus();
 }
 
+function startTunnel() {
+  if (tunnelProcess) return;
+  const profile = profiles.active();
+  tunnelProcess = spawn("ssh", [
+    "-p", "443",
+    "-o", "StrictHostKeyChecking=no",
+    "-R0:localhost:" + profile.port,
+    "tcp@free.pinggy.io",
+  ]);
+
+  const handleChunk = (chunk) => {
+    const match = chunk.toString().match(/tcp:\/\/([a-z0-9.-]+:\d+)/i);
+    if (match && !tunnelAddress) {
+      tunnelAddress = match[1];
+      broadcastStatus();
+    }
+  };
+  tunnelProcess.stdout.on("data", handleChunk);
+  tunnelProcess.stderr.on("data", handleChunk);
+  tunnelProcess.on("error", (err) => {
+    logAction(`Tünel başlatılamadı: ${err.message}`);
+    tunnelProcess = null;
+    tunnelAddress = null;
+    broadcastStatus();
+  });
+  tunnelProcess.on("exit", () => {
+    tunnelProcess = null;
+    tunnelAddress = null;
+    broadcastStatus();
+  });
+  broadcastStatus();
+}
+
+function onServerError() {
+  if (!server.isRunning() || Date.now() - lastAutoFix < 60000) return;
+  lastAutoFix = Date.now();
+  logAction("Konsol hatası algılandı, AI analiz ediyor");
+
+  ai.callAI("Son konsol hatalarını analiz et ve çözüm üret", readActionLog(3000), {
+    console: server.recentLines(20).join("\n"),
+  })
+    .then(async (result) => {
+      if (PLAN_TYPES.includes(result.action)) {
+        const plan = await buildPlan(result);
+        mainWindow?.webContents.send("plan:new", plan);
+        logAction("Hata çözümü için onay bekleyen bir öneri hazır");
+      } else {
+        logAction(`Hata çözücü önerisi: ${result.summary ?? result.action}`);
+      }
+    })
+    .catch((err) => logAction(`Hata çözücü: ${err.message}`));
+}
+
+function onServerExit({ dir, startedAt }) {
+  players.reset();
+  const p = profiles.active();
+  discord.notify("Sunucu durdu", `**${p.name}** · ${p.loader} ${p.version}`, 0xef4444);
+  if (startedAt) {
+    const minutes = Math.round((Date.now() - startedAt) / 60000);
+    if (minutes > 0) sendTelemetry({ event: "uptime_minutes", minutes });
+  }
+  const profile = profiles.active();
+  if (profile?.backupOnStop && !backups.isBusy()) {
+    backups
+      .create(dir, { live: false })
+      .then((name) => logAction(`Kapanış yedeği alındı: ${name}`))
+      .catch((err) => logAction(`Kapanış yedeği alınamadı: ${err.message}`));
+  }
+  updatePresence();
+}
+
+server.init({
+  log: logAction,
+  line: (l) => {
+    mainWindow?.webContents.send("console:line", l);
+    players.handleLine(l);
+    discord.onGameLine(l);
+  },
+  status: () => broadcastStatus(),
+  error: onServerError,
+  exit: onServerExit,
+});
+backups.init({ log: logAction });
+
 function initRPC() {
-  if (DISCORD_CLIENT_ID.startsWith("YOUR_")) return;
+  if (C.DISCORD_CLIENT_ID.startsWith("YOUR_")) return;
   try {
     const { Client } = require("@xhayper/discord-rpc");
-    rpc = new Client({ clientId: DISCORD_CLIENT_ID });
+    rpc = new Client({ clientId: C.DISCORD_CLIENT_ID });
     rpc.on("ready", () => {
       rpcReady = true;
       updatePresence();
@@ -347,33 +256,34 @@ function initRPC() {
 function updatePresence() {
   if (!rpc || !rpcReady) return;
   try {
-    if (serverProcess && serverStartedAt) {
+    const profile = profiles.active();
+    const startedAt = server.getStartedAt();
+    if (server.isRunning() && startedAt) {
       rpc.setActivity({
-        details: `CraftMind ile ${serverVersion} Sunucusunu Yönetiyor`,
-        startTimestamp: serverStartedAt,
+        details: `CraftMind ile ${profile.version} Sunucusunu Yönetiyor`,
+        startTimestamp: startedAt,
         largeImageKey: "craftmind",
         largeImageText: "CraftMind",
       });
     } else {
-      rpc.setActivity({
-        details: "CraftMind",
-        state: "Sunucu kapalı",
-        largeImageKey: "craftmind",
-        largeImageText: "CraftMind",
-      });
+      rpc.setActivity({ details: "CraftMind", state: "Sunucu kapalı", largeImageKey: "craftmind", largeImageText: "CraftMind" });
     }
   } catch {}
 }
 
 function currentStatus() {
+  const p = profiles.active();
   return {
-    running: !!serverProcess,
-    version: serverVersion,
+    running: server.isRunning(),
+    version: p.version,
+    profileId: p.id,
+    profileName: p.name,
     tunnel: tunnelAddress,
     tunnelRunning: !!tunnelProcess,
     ramGb: Number(TOTAL_RAM_GB.toFixed(1)),
     lowRam: LOW_RAM,
-    serverExists: fs.existsSync(jarPath()),
+    serverExists: modpack.isInstalled(activeDir(), profiles.active().loader),
+    busy: backups.isBusy() || installing,
   };
 }
 
@@ -398,16 +308,13 @@ function createWindow() {
       sandbox: true,
     },
   });
-
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
-
   mainWindow.on("close", (e) => {
     if (!isQuitting && settings.hideToTray) {
       e.preventDefault();
       mainWindow.hide();
     }
   });
-
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: "deny" };
@@ -420,7 +327,7 @@ function createTray() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Göster", click: () => mainWindow.show() },
-      { label: "Sunucuyu Durdur", click: () => stopServer() },
+      { label: "Sunucuyu Durdur", click: () => server.stop() },
       { type: "separator" },
       {
         label: "Çıkış",
@@ -434,23 +341,18 @@ function createTray() {
   tray.on("double-click", () => mainWindow.show());
 }
 
+const profilePayload = () => ({ active: profiles.active().id, profiles: profiles.all() });
+
 function registerIPC() {
   ipcMain.handle("system:info", () => ({
     ramGb: Number(TOTAL_RAM_GB.toFixed(1)),
     lowRam: LOW_RAM,
     appVersion: app.getVersion(),
   }));
-
   ipcMain.handle("status:get", () => currentStatus());
-
   ipcMain.handle("settings:get", () => settings);
-
   ipcMain.handle("settings:set", (_e, patch) => {
-    settings = {
-      ...settings,
-      telemetry: !!patch.telemetry,
-      hideToTray: !!patch.hideToTray,
-    };
+    settings = { ...settings, telemetry: !!patch.telemetry, hideToTray: !!patch.hideToTray };
     saveSettings();
     return settings;
   });
@@ -458,48 +360,182 @@ function registerIPC() {
   ipcMain.handle("ai:prompt", async (_e, prompt) => {
     const text = String(prompt ?? "").trim().slice(0, 500);
     if (!text) throw new Error("Boş istek");
-    const result = await callAI(text);
-    await applyAI(result);
-    return result;
+    const result = await ai.callAI(text, readActionLog(3000));
+    if (PLAN_TYPES.includes(result.action)) {
+      return { kind: "plan", plan: await buildPlan(result) };
+    }
+    await applyDirect(result);
+    return { kind: "done", action: result.action };
+  });
+
+  ipcMain.handle("ai:yaml-edit", async (_e, { file, instruction }) => {
+    const text = String(instruction ?? "").trim().slice(0, 500);
+    if (!text) throw new Error("Boş istek");
+    const content = cfg.readConfig(file);
+    const result = await ai.callAI(text, readActionLog(3000), { file, content });
+    if (result.action !== "YAML_EDIT") throw new Error("Bu dosya için değişiklik üretilemedi");
+    result.file = file;
+    return { kind: "plan", plan: await buildPlan(result) };
+  });
+
+  ipcMain.handle("plan:apply", async (_e, id) => {
+    const plan = ai.takePlan(String(id));
+    if (plan.type === "YAML_EDIT") {
+      const r = cfg.applyYamlEdit(plan);
+      logAction(`YAML güncellendi: ${r.file} (yedek: ${r.backup})`);
+      return { kind: "applied", type: plan.type, file: r.file, reloadAvailable: server.isRunning() };
+    }
+    if (plan.type === "COMMANDS") {
+      if (!server.isRunning()) throw new Error("Sunucu çalışmıyor, önce sunucuyu başlatın");
+      for (const c of plan.commands) {
+        server.sendCommand(c);
+        await sleep(400);
+      }
+      return { kind: "applied", type: plan.type };
+    }
+    throw new Error("Bilinmeyen plan türü");
+  });
+
+  ipcMain.handle("plan:discard", (_e, id) => {
+    ai.dropPlan(String(id));
+    return true;
   });
 
   ipcMain.handle("server:start", () => {
     startServer();
     return currentStatus();
   });
-
   ipcMain.handle("server:stop", () => {
-    stopServer();
+    server.stop();
     return currentStatus();
   });
-
   ipcMain.handle("server:command", (_e, cmd) => {
-    sendCommand(String(cmd));
+    server.sendCommand(String(cmd));
     return true;
   });
-
   ipcMain.handle("tunnel:toggle", () => {
     tunnelProcess ? stopTunnel() : startTunnel();
     return currentStatus();
   });
 
   ipcMain.handle("log:read", () => readActionLog(20000));
+  ipcMain.handle("plugins:list", () => install.listPlugins(activeDir()));
 
-  ipcMain.handle("plugins:list", () => listPlugins());
+  ipcMain.handle("yaml:list", () => cfg.listConfigs());
+  ipcMain.handle("yaml:read", (_e, file) => cfg.readConfig(String(file)));
+
+  ipcMain.handle("backups:list", () => backups.list(activeDir()));
+  ipcMain.handle("backups:create", async () => {
+    const name = await backups.create(activeDir(), { live: server.isRunning() });
+    logAction(`Yedek alındı: ${name}`);
+    broadcastStatus();
+    return name;
+  });
+  ipcMain.handle("backups:restore", async (_e, name) => {
+    await backups.restore(activeDir(), String(name));
+    broadcastStatus();
+    return true;
+  });
+  ipcMain.handle("backups:delete", (_e, name) => {
+    backups.remove(activeDir(), String(name));
+    return true;
+  });
+
+  ipcMain.handle("profiles:list", () => profilePayload());
+  ipcMain.handle("profiles:create", (_e, name) => {
+    profiles.create(name);
+    return profilePayload();
+  });
+  ipcMain.handle("profiles:switch", (_e, id) => {
+    if (server.isRunning()) throw new Error("Profil değiştirmeden önce sunucuyu durdurun");
+    stopTunnel();
+    profiles.setActive(String(id));
+    broadcastStatus();
+    return profilePayload();
+  });
+  ipcMain.handle("profiles:update", (_e, { id, ...fields }) => {
+    if (server.isRunning() && fields.port !== undefined) throw new Error("Port değiştirmeden önce sunucuyu durdurun");
+    profiles.update(String(id), fields);
+    broadcastStatus();
+    return profilePayload();
+  });
+  ipcMain.handle("profiles:delete", (_e, id) => {
+    profiles.remove(String(id));
+    return profilePayload();
+  });
+
+  ipcMain.handle("players:list", () => players.list());
+  ipcMain.handle("players:refresh", () => players.refresh());
+  ipcMain.handle("player:action", (_e, args) => {
+    const label = players.act(args ?? {});
+    logAction(`Oyuncu işlemi: ${label} (${args?.name})`);
+    return label;
+  });
+
+  ipcMain.handle("spark:analyze", async () => {
+    const r = await spark.analyze(activeDir());
+    logAction("Lag analizi tamamlandı");
+    return r;
+  });
+  ipcMain.handle("spark:install", async () => {
+    const p = profiles.active();
+    const added = await spark.ensure(activeDir(), p.version, p.loader);
+    const msg = added ? "Spark kuruldu, sunucuyu yeniden başlatın" : "Spark zaten kurulu";
+    logAction(msg);
+    return msg;
+  });
+
+  ipcMain.handle("modpack:search", (_e, q) => modpack.search(String(q ?? "")));
+  ipcMain.handle("modpack:versions", (_e, id) => modpack.versions(String(id ?? "")));
+  ipcMain.handle("modpack:install", (_e, { name, versionId } = {}) => {
+    if (installing) throw new Error("Zaten bir mod paketi kuruluyor");
+    if (server.isRunning()) throw new Error("Önce sunucuyu durdurun");
+    const p = profiles.create(String(name ?? "Mod Paketi"));
+    installing = true;
+    profiles.setActive(p.id);
+    broadcastStatus();
+    logAction(`Mod paketi kurulumu başladı: ${p.name}`);
+    modpack
+      .installPack(profiles.dirOf(p.id), String(versionId ?? ""), logAction)
+      .then((r) => {
+        profiles.update(p.id, { version: r.mc, loader: r.loader });
+        logAction(`Mod paketi kuruldu: ${r.name} (${r.files} dosya, ${r.loader} ${r.mc})`);
+      })
+      .catch((err) => logAction(`Mod paketi kurulamadı: ${err.message}`))
+      .finally(() => {
+        installing = false;
+        broadcastStatus();
+      });
+    return { id: p.id };
+  });
+
+  ipcMain.handle("discord:get", () => discord.view());
+  ipcMain.handle("discord:save", (_e, patch) => discord.saveConfig(patch ?? {}));
+  ipcMain.handle("discord:test", () => discord.test());
 
   ipcMain.handle("external:open", (_e, key) => {
-    const urls = { hosting: HOSTING_URL, ai: AI_PARTNER_URL, support: SUPPORT_URL };
+    const urls = { hosting: C.HOSTING_URL, ai: C.AI_PARTNER_URL, support: C.SUPPORT_URL };
     if (urls[key]) shell.openExternal(urls[key]);
   });
 }
 
+function sendToGame(name, text) {
+  if (!server.isRunning()) return;
+  const json = JSON.stringify({ text: `[Discord] ${name}: ${text}`, color: "aqua" });
+  server.sendCommand(`tellraw @a ${json}`);
+}
+
 function boot() {
+  profiles.load();
   loadSettings();
-  loadMeta();
   registerIPC();
   createWindow();
   createTray();
   initRPC();
+  backups.startScheduler();
+  discord.init({ sendToGame });
+  discord.load();
+  discord.startBot().catch((err) => logAction(`Discord botu: ${err.message}`));
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -512,18 +548,14 @@ if (!gotLock) {
       mainWindow.focus();
     }
   });
-
   app.whenReady().then(boot);
-
   app.on("activate", () => mainWindow?.show());
-
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin" && !settings.hideToTray) app.quit();
   });
-
   app.on("before-quit", () => {
     isQuitting = true;
-    stopServer();
+    server.stop();
     stopTunnel();
   });
 }

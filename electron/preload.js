@@ -1,27 +1,24 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 const INVOKE_CHANNELS = [
-  "system:info",
-  "status:get",
-  "settings:get",
-  "settings:set",
-  "ai:prompt",
-  "server:start",
-  "server:stop",
-  "server:command",
-  "tunnel:toggle",
-  "log:read",
-  "plugins:list",
-  "external:open",
+  "system:info", "status:get", "settings:get", "settings:set",
+  "ai:prompt", "ai:yaml-edit", "plan:apply", "plan:discard",
+  "server:start", "server:stop", "server:command", "tunnel:toggle",
+  "log:read", "plugins:list", "external:open",
+  "yaml:list", "yaml:read",
+  "backups:list", "backups:create", "backups:restore", "backups:delete",
+  "profiles:list", "profiles:create", "profiles:switch", "profiles:update", "profiles:delete",
+  "players:list", "players:refresh", "player:action",
+  "spark:analyze", "spark:install",
+  "modpack:search", "modpack:versions", "modpack:install",
+  "discord:get", "discord:save", "discord:test",
 ];
 
-const EVENT_CHANNELS = ["console:line", "log:append", "status:update"];
+const EVENT_CHANNELS = ["console:line", "log:append", "status:update", "plan:new"];
 
 contextBridge.exposeInMainWorld("craft", {
   invoke: (channel, data) => {
-    if (!INVOKE_CHANNELS.includes(channel)) {
-      return Promise.reject(new Error("Yetkisiz kanal"));
-    }
+    if (!INVOKE_CHANNELS.includes(channel)) return Promise.reject(new Error("Yetkisiz kanal"));
     return ipcRenderer.invoke(channel, data);
   },
   on: (channel, callback) => {
