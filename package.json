@@ -7,8 +7,8 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "build:linux": "electron-builder --linux AppImage",
-    "build:win": "electron-builder --win nsis --x64"
+    "build:linux": "electron-builder --linux AppImage --publish never",
+    "build:win": "electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "@xhayper/discord-rpc": "^1.2.0",
@@ -24,10 +24,32 @@
   "build": {
     "appId": "dev.craftmind.app",
     "productName": "CraftMind",
-    "directories": { "output": "dist" },
-    "files": ["electron/**/*", "renderer/**/*", "assets/**/*", "package.json"],
-    "linux": { "target": ["AppImage"], "icon": "assets/icon.png", "category": "Game" },
-    "win": { "target": ["nsis"], "icon": "assets/icon.png" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "assets/icon.png",
+      "category": "Game"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "publish": null
   }
 }
