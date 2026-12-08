@@ -223,7 +223,18 @@ $("#promptBtn").addEventListener("click", async () => {
   const text = $("#promptInput").value.trim();
   if (!text) return;
   if (await sendAI(text, $("#promptBtn"))) $("#promptInput").value = "";
+  updatePromptCount();
 });
+
+// Ctrl+Enter (veya Cmd+Enter) ile gönder
+$("#promptInput").addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("#promptBtn").click();
+});
+
+function updatePromptCount() {
+  $("#promptCount").textContent = `${$("#promptInput").value.length} / 500`;
+}
+$("#promptInput").addEventListener("input", updatePromptCount);
 
 $("#adminBtn").addEventListener("click", submitAdmin);
 $("#adminInput").addEventListener("keydown", (e) => {
