@@ -39,7 +39,7 @@ function makeReader() {
 function start(dir, memory, launch = ["-jar", "paper.jar", "nogui"]) {
   if (proc) return;
 
-  const p = spawn("java", [...memory, ...launch], { cwd: dir });
+  const p = spawn("java", [...memory, ...launch], { cwd: dir, windowsHide: true });
   proc = p;
   startedAt = Date.now();
   p.stdout.on("data", makeReader());
@@ -72,7 +72,10 @@ function start(dir, memory, launch = ["-jar", "paper.jar", "nogui"]) {
 function stop() {
   if (!proc) return;
   const p = proc;
-  p.stdin.write("stop\n");
+  // stdin kapanmış olabilir (süreç zaten ölmüşse); EPIPE fırlatmasın.
+  try {
+    p.stdin.write("stop\n");
+  } catch {}
   setTimeout(() => {
     if (p.exitCode === null) p.kill();
   }, 20000);
@@ -113,8 +116,13 @@ function waitFor(pattern, ms = 30000) {
 
 function sendCommand(cmd) {
   if (!proc) throw new Error("Sunucu çalışmıyor");
-  const clean = String(cmd).replace(/[\r\n]/g, "").slice(0, 200);
-  proc.stdin.write(clean + "\n");
+  const clean = String(cmd).replace(/[\r\n]/g, "").slice(0, 1000);
+  // stdin kapanmış olabilir; EPIPE fırlatıp main process'i düşürmesin.
+  try {
+    proc.stdin.write(clean + "\n");
+  } catch {
+    throw new Error("Sunucu komutu alamadı (giriş akışı kapalı)");
+  }
   hooks.log(`Komut: ${clean}`);
 }
 

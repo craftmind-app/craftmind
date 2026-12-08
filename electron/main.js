@@ -136,6 +136,7 @@ async function applyDirect(result) {
 }
 
 function startServer() {
+  if (server.isRunning()) throw new Error("Sunucu zaten çalışıyor");
   const profile = profiles.active();
   const dir = activeDir();
   if (installing) throw new Error("Mod paketi kurulumu sürüyor, lütfen bekleyin");
@@ -163,7 +164,7 @@ function startTunnel() {
     "-o", "StrictHostKeyChecking=no",
     "-R0:localhost:" + profile.port,
     "tcp@free.pinggy.io",
-  ]);
+  ], { windowsHide: true });
 
   const handleChunk = (chunk) => {
     const match = chunk.toString().match(/tcp:\/\/([a-z0-9.-]+:\d+)/i);
@@ -217,7 +218,9 @@ function onServerExit({ dir, startedAt }) {
     if (minutes > 0) sendTelemetry({ event: "uptime_minutes", minutes });
   }
   const profile = profiles.active();
-  if (profile?.backupOnStop && !backups.isBusy()) {
+  // Uygulama kapanırken yedek yarım kalır (asenkron), bu yüzden yalnızca
+  // uygulama açıkken alınan kapanış yedekleri çalışır.
+  if (profile?.backupOnStop && !backups.isBusy() && !isQuitting) {
     backups
       .create(dir, { live: false })
       .then((name) => logAction(`Kapanış yedeği alındı: ${name}`))
@@ -371,7 +374,7 @@ function registerIPC() {
       return { kind: "plan", plan: await buildPlan(result) };
     }
     await applyDirect(result);
-    return { kind: "done", action: result.action };
+    return { kind: "done", action: result.action, summary: typeof result.summary === "string" ? result.summary.slice(0, 500) : undefined };
   });
 
   ipcMain.handle("ai:yaml-edit", async (_e, { file, instruction }) => {
@@ -385,6 +388,12 @@ function registerIPC() {
   });
 
   ipcMain.handle("plan:apply", async (_e, id) => {
+    // Önce koşulları kontrol et, planı ancak uygulanacaksa tüket:
+    // aksi halde başarısız deneme planı kalıcı olarak siler.
+    const preview = ai.getPlan(String(id));
+    if (preview.type === "COMMANDS" && !server.isRunning()) {
+      throw new Error("Sunucu çalışmıyor, önce sunucuyu başlatın");
+    }
     const plan = ai.takePlan(String(id));
     if (plan.type === "YAML_EDIT") {
       const r = cfg.applyYamlEdit(plan);
@@ -533,7 +542,10 @@ function registerIPC() {
 
 function sendToGame(name, text) {
   if (!server.isRunning()) return;
-  const json = JSON.stringify({ text: `[Discord] ${name}: ${text}`, color: "aqua" });
+  // tellraw komutu sunucu limitine takılmasın: metni kısa tutarak
+  // JSON'un bozuk bir komut olarak gönderilmesini engelle.
+  const t = String(text ?? "").slice(0, 120);
+  const json = JSON.stringify({ text: `[Discord] ${name}: ${t}`, color: "aqua" });
   server.sendCommand(`tellraw @a ${json}`);
 }
 
@@ -586,9 +598,21 @@ if (!gotLock) {
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin" && !settings.hideToTray) app.quit();
   });
-  app.on("before-quit", () => {
+  let stoppingForQuit = false;
+  app.on("before-quit", (e) => {
     isQuitting = true;
-    server.stop();
     stopTunnel();
+    // before-quit async beklemez: sunucu çalışıyorken çıkış, java sürecini
+    // kaydetmeden öldürür. Önce güvenli durdur, sonra çık.
+    if (server.isRunning() && !stoppingForQuit) {
+      stoppingForQuit = true;
+      e.preventDefault();
+      logAction("Uygulama kapanıyor, sunucu güvenli şekilde durduruluyor...");
+      server.stop();
+      server.waitExit(60000).then((closed) => {
+        if (!closed) logAction("Sunucu zamanında kapanmadı");
+        app.quit();
+      });
+    }
   });
 }

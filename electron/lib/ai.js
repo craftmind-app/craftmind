@@ -26,7 +26,8 @@ async function callAI(userPrompt, actionLog, context) {
   return data;
 }
 
-const FORBIDDEN = /^(stop|restart|kill)\b/i;
+// Namespace'li komutlar da (örn. "minecraft:stop") engeli aşmasın.
+const FORBIDDEN = /^(?:[a-z0-9_]+:)?(stop|restart|kill)\b/i;
 
 function validateCommands(list, mode = "any") {
   if (!Array.isArray(list)) throw new Error("Komut listesi geçersiz");
@@ -58,8 +59,16 @@ function takePlan(id) {
   return p;
 }
 
+// Planı tüketmeden okur: uygulama ön koşulları (örn. sunucu çalışıyor mu)
+// kontrol edilirken planın kaybolmaması için.
+function getPlan(id) {
+  const p = plans.get(id);
+  if (!p || Date.now() - p.createdAt > PLAN_TTL) throw new Error("Öneri bulunamadı veya süresi doldu");
+  return p;
+}
+
 function dropPlan(id) {
   plans.delete(id);
 }
 
-module.exports = { callAI, validateCommands, createPlan, takePlan, dropPlan };
+module.exports = { callAI, validateCommands, createPlan, takePlan, getPlan, dropPlan };

@@ -1,3 +1,6 @@
+// Klasik script olarak renderer.js ile aynı global scope'u paylaştığı için
+// (const api, let toastTimer çakışması) tüm dosya IIFE içinde izole edilir.
+(function () {
 const api = window.craft;
 const q = (s) => document.querySelector(s);
 
@@ -233,3 +236,4 @@ q("#dcTest").addEventListener("click", async () => {
   const ok = await guard(() => api.invoke("discord:test"));
   if (ok) toast("Webhook testi gönderildi");
 });
+})();

@@ -63,7 +63,7 @@ async function versions(projectId) {
 
 function runJava(args, cwd) {
   return new Promise((resolve, reject) => {
-    const p = spawn("java", args, { cwd });
+    const p = spawn("java", args, { cwd, windowsHide: true });
     p.on("error", reject);
     p.stdout.on("data", () => {});
     p.stderr.on("data", () => {});
@@ -154,8 +154,8 @@ async function installPack(dir, versionId, log) {
   fs.mkdirSync(dir, { recursive: true });
 
   const v = await fetchJson(`https://api.modrinth.com/v2/version/${versionId}`);
-  const file = v.files.find((f) => f.primary) ?? v.files[0];
-  if (!file) throw new Error("Paket dosyası bulunamadı");
+  const file = (v.files || []).find((f) => f.primary) ?? (v.files || [])[0];
+  if (!file || !file.url) throw new Error("Paket dosyası bulunamadı");
 
   const tmp = path.join(dir, "_pack.mrpack");
   log("Mod paketi indiriliyor...");
