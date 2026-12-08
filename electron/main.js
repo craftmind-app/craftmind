@@ -136,6 +136,7 @@ async function applyDirect(result) {
 }
 
 function startServer() {
+  if (server.isRunning()) throw new Error("Sunucu zaten çalışıyor");
   const profile = profiles.active();
   const dir = activeDir();
   if (installing) throw new Error("Mod paketi kurulumu sürüyor, lütfen bekleyin");
@@ -163,7 +164,7 @@ function startTunnel() {
     "-o", "StrictHostKeyChecking=no",
     "-R0:localhost:" + profile.port,
     "tcp@free.pinggy.io",
-  ]);
+  ], { windowsHide: true });
 
   const handleChunk = (chunk) => {
     const match = chunk.toString().match(/tcp:\/\/([a-z0-9.-]+:\d+)/i);

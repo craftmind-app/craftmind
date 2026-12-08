@@ -63,7 +63,7 @@ async function versions(projectId) {
 
 function runJava(args, cwd) {
   return new Promise((resolve, reject) => {
-    const p = spawn("java", args, { cwd });
+    const p = spawn("java", args, { cwd, windowsHide: true });
     p.on("error", reject);
     p.stdout.on("data", () => {});
     p.stderr.on("data", () => {});

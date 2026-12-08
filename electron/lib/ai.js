@@ -26,7 +26,8 @@ async function callAI(userPrompt, actionLog, context) {
   return data;
 }
 
-const FORBIDDEN = /^(stop|restart|kill)\b/i;
+// Namespace'li komutlar da (örn. "minecraft:stop") engeli aşmasın.
+const FORBIDDEN = /^(?:[a-z0-9_]+:)?(stop|restart|kill)\b/i;
 
 function validateCommands(list, mode = "any") {
   if (!Array.isArray(list)) throw new Error("Komut listesi geçersiz");
