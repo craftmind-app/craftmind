@@ -37,8 +37,10 @@
       background: none; border: 1px solid transparent;
       color: var(--muted); padding: 7px 10px; border-radius: 8px;
       cursor: pointer; text-align: left; font: inherit;
+      transition: background .15s ease, color .15s ease, border-color .15s ease, transform .06s ease;
     }
     .nav-btn:hover { background: var(--surface2); color: var(--text); }
+    .nav-btn:active { transform: translateX(2px) scale(.98); }
     .nav-btn.active { background: var(--surface2); color: var(--accent-hi); border-color: var(--border); }
 
     .banner { margin: 8px 16px 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; background: #fbbf2422; border: 1px solid #fbbf24; color: #fde68a; }
@@ -100,7 +102,23 @@
     }
     select:focus { border-color: var(--accent); }
 
-    .view { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; min-height: 0; overflow: auto; }
+    .view { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; min-height: 0; overflow: auto; animation: viewIn .22s ease; }
+
+    @keyframes viewIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(8px) scale(.98); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(14px); }
+      to { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
     .prompt-card {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
@@ -149,6 +167,7 @@
       background: var(--surface); border: 1px solid var(--accent-dk);
       border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+      animation: popIn .25s ease;
     }
     .plan-card::before {
       content: "AI Önerisi";
@@ -212,6 +231,7 @@
       position: fixed; bottom: 20px; right: 20px;
       background: var(--surface2); border: 1px solid var(--accent-dk);
       color: var(--text); padding: 10px 14px; border-radius: 8px; font-size: 13px; z-index: 10;
+      animation: toastIn .22s ease;
     }
     .toast.error { border-color: var(--danger); }
     .players-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
@@ -234,6 +254,7 @@
       background: var(--surface2); border: 1px solid var(--accent-dk); border-radius: 12px;
       padding: 14px; display: flex; flex-direction: column; gap: 10px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+      animation: popIn .25s ease;
     }
     .update-card.error { border-color: var(--danger); }
     .update-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
