@@ -1,6 +1,6 @@
 {
   "name": "craftmind",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Türkçe doğal dil ile Minecraft sunucusu kurma ve yönetme aracı",
   "main": "electron/main.js",
   "author": "CraftMind",
@@ -15,6 +15,7 @@
     "adm-zip": "^0.5.16",
     "archiver": "^7.0.1",
     "discord.js": "^14.16.3",
+    "electron-updater": "^6.3.9",
     "yaml": "^2.5.0"
   },
   "devDependencies": {
@@ -33,12 +34,19 @@
       "assets/**/*",
       "package.json"
     ],
+    "publish": {
+      "provider": "github",
+      "owner": "craftmind-app",
+      "repo": "craftmind",
+      "releaseType": "release"
+    },
     "linux": {
       "target": [
         "AppImage"
       ],
       "icon": "assets/icon.png",
-      "category": "Game"
+      "category": "Game",
+      "artifactName": "CraftMind-${version}.${ext}"
     },
     "win": {
       "target": [
@@ -48,8 +56,8 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
-    },
-    "publish": null
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "CraftMind-Setup-${version}.${ext}"
+    }
   }
 }
