@@ -480,6 +480,24 @@ function saveSettingsFromUI() {
   });
 }
 
+function renderIntegrity(state) {
+  const el = document.getElementById("integrityBanner");
+  if (!el) return;
+  if (state.status === "update" || state.status === "unofficial") {
+    el.textContent = state.message;
+    const b = document.createElement("button");
+    b.className = "btn ghost sm";
+    b.textContent = "Siteyi Aç";
+    b.onclick = () => api.invoke("external:open", "site");
+    el.appendChild(b);
+    el.hidden = false;
+  } else {
+    el.hidden = true;
+  }
+}
+api.on("integrity:state", renderIntegrity);
+api.invoke("integrity:get").then(renderIntegrity);
+
 document.querySelectorAll("[data-ext]").forEach((btn) => {
   btn.addEventListener("click", () => api.invoke("external:open", btn.dataset.ext));
 });

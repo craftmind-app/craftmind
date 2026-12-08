@@ -41,6 +41,8 @@
     .nav-btn:hover { background: var(--surface2); color: var(--text); }
     .nav-btn.active { background: var(--surface2); color: var(--accent-hi); border-color: var(--border); }
 
+    .banner { margin: 8px 16px 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; background: #fbbf2422; border: 1px solid #fbbf24; color: #fde68a; }
+    .banner button { margin-left: 8px; }
     .partners { margin-top: auto; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
     .partner {
       border: 1px solid var(--border); background: var(--surface2);
@@ -48,6 +50,11 @@
     }
     .partner h4 { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
     .partner p { font-size: 12px; }
+    .vexaris-body { display: flex; align-items: center; gap: 8px; }
+    .vexaris-logo { width: 36px; height: 36px; border-radius: 8px; object-fit: contain; flex-shrink: 0; }
+    .vexaris-name { font-weight: 700; font-size: 13px; color: var(--text); }
+    .vexaris-name[data-ext] { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+    .vexaris-name[data-ext]:hover { color: var(--accent-hi); }
     .link {
       background: none; border: none; color: var(--muted); font: inherit;
       cursor: pointer; text-align: left; padding: 4px 2px;
@@ -259,11 +266,11 @@
           <button class="btn primary sm" data-ext="hosting">Sponsor Ol</button>
         </div>
       </div>
-      <div class="partner">
-        <h4>AI Altyapı Partneri</h4>
-        <p>Yapay zeka altyapımızı destekle.</p>
-        <div class="row">
-          <button class="btn primary sm" data-ext="ai">Sponsor Ol</button>
+      <div class="partner vexaris">
+        <h4>AI Altyapı Sponsoru</h4>
+        <div class="vexaris-body">
+          <img src="vexaris-logo.png" alt="VEXARİS logo" class="vexaris-logo" />
+          <span class="vexaris-name" data-ext="vexaris" role="link" tabindex="0" title="vexaris.net">VEXARİS.NET</span>
         </div>
       </div>
       <button class="link" data-ext="support">Hata Bildir</button>
@@ -271,6 +278,7 @@
   </aside>
 
   <main class="main">
+    <div id="integrityBanner" class="banner" hidden></div>
     <header class="topbar">
       <span class="badge" id="ramBadge">Yükleniyor...</span>
       <select id="profileSelect" title="Sunucu profili"></select>

@@ -1,14 +1,19 @@
 const crypto = require("crypto");
 const { WORKER_URL } = require("./config");
+const integrity = require("./integrity");
 
 const ALLOWED_ACTIONS = new Set(["COMMAND", "CREATE", "PROPERTIES", "PLUGINS", "YAML_EDIT", "LUCKPERMS", "REPORT"]);
 const PLAN_TTL = 10 * 60 * 1000;
 const plans = new Map();
 
 async function callAI(userPrompt, actionLog, context) {
+  const sha = await integrity.getSha256();
   const res = await fetch(`${WORKER_URL}/ai`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(sha ? { "X-CraftMind-SHA256": sha } : {}),
+    },
     body: JSON.stringify({
       userPrompt: String(userPrompt).slice(0, 500),
       actionLog: String(actionLog ?? "").slice(-6000),

@@ -12,10 +12,10 @@ const INVOKE_CHANNELS = [
   "spark:analyze", "spark:install",
   "modpack:search", "modpack:versions", "modpack:install",
   "discord:get", "discord:save", "discord:test",
-  "updater:state", "updater:check", "updater:download", "updater:install",
+  "updater:state", "integrity:get", "updater:check", "updater:download", "updater:install",
 ];
 
-const EVENT_CHANNELS = ["console:line", "log:append", "status:update", "plan:new", "updater:state"];
+const EVENT_CHANNELS = ["console:line", "log:append", "status:update", "plan:new", "updater:state", "integrity:state"];
 
 contextBridge.exposeInMainWorld("craft", {
   invoke: (channel, data) => {

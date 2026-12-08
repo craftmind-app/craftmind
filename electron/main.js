@@ -18,6 +18,9 @@ const spark = require("./lib/spark");
 const modpack = require("./lib/modpack");
 const discord = require("./lib/discord");
 const updater = require("./lib/updater");
+const integrity = require("./lib/integrity");
+
+let integrityState = { status: "dev", message: "" };
 
 const TOTAL_RAM_GB = os.totalmem() / 1024 ** 3;
 const LOW_RAM = TOTAL_RAM_GB <= 4.5;
@@ -70,12 +73,14 @@ function readActionLog(max = 4000) {
   }
 }
 
+let sha256Cache = null;
 function sendTelemetry(payload) {
   if (!settings.telemetry) return;
   fetch(`${C.WORKER_URL}/telemetry`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...payload, client_id: settings.clientId }),
+    // sha256 yalnızca hesaplanabildiyse gönderilir; yoksa telemetri yine çalışır.
+    body: JSON.stringify({ ...payload, client_id: settings.clientId, sha256: sha256Cache ?? undefined }),
   }).catch(() => {});
 }
 
@@ -514,13 +519,14 @@ function registerIPC() {
   ipcMain.handle("discord:save", (_e, patch) => discord.saveConfig(patch ?? {}));
   ipcMain.handle("discord:test", () => discord.test());
 
+  ipcMain.handle("integrity:get", () => integrityState);
   ipcMain.handle("updater:state", () => updater.state());
   ipcMain.handle("updater:check", () => updater.check(true));
   ipcMain.handle("updater:download", () => updater.download());
   ipcMain.handle("updater:install", () => updater.install());
 
   ipcMain.handle("external:open", (_e, key) => {
-    const urls = { hosting: C.HOSTING_URL, ai: C.AI_PARTNER_URL, support: C.SUPPORT_URL };
+    const urls = { hosting: C.HOSTING_URL, ai: C.VEXARIS_URL, vexaris: C.VEXARIS_URL, site: C.SITE_URL, support: C.SUPPORT_URL };
     if (urls[key]) shell.openExternal(urls[key]);
   });
 }
@@ -551,6 +557,13 @@ function boot() {
     },
   });
   updater.scheduleStartupCheck(4000);
+  setTimeout(() => {
+    integrity.getSha256().then((h) => (sha256Cache = h));
+    integrity.run((payload) => {
+      integrityState = payload;
+      mainWindow?.webContents.send("integrity:state", payload);
+    });
+  }, 4000);
   initRPC();
   backups.startScheduler();
   discord.init({ sendToGame });
