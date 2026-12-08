@@ -8,7 +8,9 @@ async function ensurePaper(dir, version) {
   const builds = await fetchJson(`https://fill.papermc.io/v3/projects/paper/versions/${version}/builds`);
   const latest = builds.find((b) => b.channel === "STABLE") ?? builds[0];
   if (!latest) throw new Error(`Paper ${version} için build bulunamadı`);
-  await downloadTo(latest.downloads["server:default"].url, path.join(dir, "paper.jar"));
+  const url = latest.downloads?.["server:default"]?.url;
+  if (!url) throw new Error(`Paper ${version} için indirilecek dosya yok`);
+  await downloadTo(url, path.join(dir, "paper.jar"));
   writeAtomic(path.join(dir, "eula.txt"), "eula=true\n");
 }
 

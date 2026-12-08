@@ -31,9 +31,15 @@ function list(dir) {
   return files
     .filter((f) => NAME_RE.test(f))
     .map((f) => {
-      const st = fs.statSync(path.join(backupsDir(dir), f));
-      return { name: f, size: st.size, createdAt: st.mtimeMs };
+      try {
+        const st = fs.statSync(path.join(backupsDir(dir), f));
+        return { name: f, size: st.size, createdAt: st.mtimeMs };
+      } catch {
+        // readdir ile stat arasında silinmiş olabilir; listeyi düşürmesin.
+        return null;
+      }
     })
+    .filter(Boolean)
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 

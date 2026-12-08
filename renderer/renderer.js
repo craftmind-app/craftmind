@@ -207,7 +207,7 @@ async function sendAI(text, btn) {
       line("Öneri hazır, aşağıdan onaylayın", "sys");
       showPlan(result.plan, $("#planCard"));
     } else {
-      line("İşlem tamamlandı", "sys");
+      line(result.summary ? result.summary : "İşlem tamamlandı", "sys");
     }
     return true;
   } catch (err) {

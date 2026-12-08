@@ -116,7 +116,7 @@ function waitFor(pattern, ms = 30000) {
 
 function sendCommand(cmd) {
   if (!proc) throw new Error("Sunucu çalışmıyor");
-  const clean = String(cmd).replace(/[\r\n]/g, "").slice(0, 200);
+  const clean = String(cmd).replace(/[\r\n]/g, "").slice(0, 1000);
   // stdin kapanmış olabilir; EPIPE fırlatıp main process'i düşürmesin.
   try {
     proc.stdin.write(clean + "\n");

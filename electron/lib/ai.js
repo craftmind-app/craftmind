@@ -59,8 +59,16 @@ function takePlan(id) {
   return p;
 }
 
+// Planı tüketmeden okur: uygulama ön koşulları (örn. sunucu çalışıyor mu)
+// kontrol edilirken planın kaybolmaması için.
+function getPlan(id) {
+  const p = plans.get(id);
+  if (!p || Date.now() - p.createdAt > PLAN_TTL) throw new Error("Öneri bulunamadı veya süresi doldu");
+  return p;
+}
+
 function dropPlan(id) {
   plans.delete(id);
 }
 
-module.exports = { callAI, validateCommands, createPlan, takePlan, dropPlan };
+module.exports = { callAI, validateCommands, createPlan, takePlan, getPlan, dropPlan };
