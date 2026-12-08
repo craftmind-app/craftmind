@@ -45,103 +45,134 @@ async function run(fn) {
   return true;
 }
 
+/* ================= Konsol: CMD tarzı + filtre + arama + takip ================= */
+
 const consoleEl = $("#console");
-// CMD tarzı renklendirme: zaman damgası sönük, seviyeye göre renkli gövde
-function line(text, cls = "") {
+const consoleState = { lines: [], filter: "all", search: "", follow: true };
+
+function consoleLevel(text) {
+  if (/\bERROR\b|Exception/.test(text)) return "err";
+  if (/\bWARN\b/.test(text)) return "warn";
+  if (/]: <[^>]{1,20}>/.test(text)) return "chat";
+  if (/^Done \(.*\)!$/.test(text)) return "ok";
+  return "";
+}
+
+function matchesFilter(l) {
+  const t = l.text;
+  if (consoleState.filter === "err" && !/ERROR|Exception/.test(t)) return false;
+  if (consoleState.filter === "warn" && !/\bWARN\b/.test(t)) return false;
+  if (consoleState.filter === "info" && /(\bWARN\b|ERROR|Exception)/.test(t)) return false;
+  if (consoleState.search && !t.toLowerCase().includes(consoleState.search)) return false;
+  return true;
+}
+
+function consoleNode(l) {
   const div = document.createElement("div");
-  const raw = String(text);
-  if (cls) {
-    div.className = cls;
-    div.textContent = raw;
-  } else {
-    const m = raw.match(/^(\[\d{1,2}:\d{2}:\d{2}\])\s*(.*)$/);
-    if (m) {
-      const ts = document.createElement("span");
-      ts.className = "ts";
-      ts.textContent = m[1] + " ";
-      const body = document.createElement("span");
-      body.textContent = m[2];
-      if (/\bERROR\b|Exception/.test(m[2])) body.classList.add("err");
-      else if (/\bWARN\b/.test(m[2])) body.classList.add("warn");
-      else if (/]: <[^>]{1,20}>/.test(m[2])) body.classList.add("chat");
-      else if (/^Done \(.*\)!$/.test(m[2])) body.classList.add("ok");
-      div.append(ts, body);
-    } else {
-      div.textContent = raw;
-      if (/ERROR|Exception/.test(raw)) div.className = "err";
-    }
+  if (l.cls) {
+    div.className = l.cls;
+    div.textContent = l.text;
+    return div;
   }
-  consoleEl.appendChild(div);
-  while (consoleEl.childElementCount > 600) consoleEl.firstElementChild.remove();
+  const m = l.text.match(/^(\[\d{1,2}:\d{2}:\d{2}\])\s*(.*)$/);
+  if (m) {
+    const ts = document.createElement("span");
+    ts.className = "ts";
+    ts.textContent = m[1] + " ";
+    const body = document.createElement("span");
+    body.textContent = m[2];
+    const lv = consoleLevel(m[2]);
+    if (lv) body.classList.add(lv);
+    div.append(ts, body);
+  } else {
+    div.textContent = l.text;
+    const lv = consoleLevel(l.text);
+    if (lv) div.classList.add(lv);
+  }
+  return div;
+}
+
+function renderConsole() {
+  consoleEl.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  for (const l of consoleState.lines) if (matchesFilter(l)) frag.appendChild(consoleNode(l));
+  consoleEl.appendChild(frag);
   consoleEl.scrollTop = consoleEl.scrollHeight;
 }
 
-api.on("console:line", (text) => line(text));
-api.on("log:append", (text) => line(text, "sys"));
-api.on("status:update", (s) => renderStatus(s));
-api.on("plan:new", (plan) => {
-  showPlan(plan, $("#planCard"));
-  $("#planCard").scrollIntoView({ behavior: "smooth" });
-});
-
-document.querySelectorAll(".nav-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
-    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== btn.dataset.view));
-    const v = btn.dataset.view;
-    if (v === "view-log") loadLog();
-    if (v === "view-plugins") run(loadPlugins);
-    if (v === "view-backups") run(loadBackups);
-    if (v === "view-config") run(loadYamlList);
-    if (v === "view-settings") run(loadProfiles);
-  });
-});
-
-function renderStatus(s) {
-  const pill = $("#statusPill");
-  pill.textContent = s.running ? "Canlı" : "Çevrimdışı";
-  pill.className = "pill " + (s.running ? "live" : "off");
-
-  const toggle = $("#toggleBtn");
-  toggle.textContent = s.running ? "Durdur" : "Başlat";
-  toggle.className = s.running ? "btn danger" : "btn primary";
-  toggle.disabled = !!s.busy;
-
-  const addr = $("#tunnelAddr");
-  addr.textContent = s.tunnel || (s.tunnelRunning ? "Bağlanıyor..." : "Tünel kapalı");
-  addr.dataset.addr = s.tunnel || "";
-  $("#tunnelBtn").textContent = s.tunnelRunning ? "Tüneli Kapat" : "Tüneli Başlat";
-  $("#versionTag").textContent = s.version ? `Paper ${s.version}` : "";
-
-  if ($("#profileSelect").value !== s.profileId) refreshProfileSelect();
+function pushLine(text, cls = "") {
+  const l = { text: String(text), cls };
+  consoleState.lines.push(l);
+  if (consoleState.lines.length > 800) consoleState.lines.shift();
+  if (!matchesFilter(l)) return;
+  consoleEl.appendChild(consoleNode(l));
+  while (consoleEl.childElementCount > 800) consoleEl.firstElementChild.remove();
+  if (consoleState.follow) consoleEl.scrollTop = consoleEl.scrollHeight;
 }
 
-$("#toggleBtn").addEventListener("click", () =>
-  run(async () => {
-    const status = await api.invoke("status:get");
-    renderStatus(await api.invoke(status.running ? "server:stop" : "server:start"));
+api.on("console:line", (text) => pushLine(text));
+api.on("log:append", (text) => pushLine(text, "sys"));
+
+document.querySelectorAll(".chip[data-cf]").forEach((chip) =>
+  chip.addEventListener("click", () => {
+    consoleState.filter = chip.dataset.cf;
+    document.querySelectorAll(".chip[data-cf]").forEach((c) => c.classList.toggle("active", c === chip));
+    renderConsole();
   })
 );
 
-$("#tunnelBtn").addEventListener("click", () =>
-  run(async () => renderStatus(await api.invoke("tunnel:toggle")))
-);
+$("#consoleSearch").addEventListener("input", (e) => {
+  consoleState.search = e.target.value.trim().toLowerCase();
+  renderConsole();
+});
 
-$("#copyBtn").addEventListener("click", async () => {
-  const addr = $("#tunnelAddr").dataset.addr;
-  if (!addr) return toast("Önce tüneli başlatın", true);
-  try {
-    await navigator.clipboard.writeText(addr);
-    toast("Adres kopyalandı");
-  } catch {
-    toast("Kopyalanamadı", true);
+// Kullanıcı yukarı kaydırırsa takibi durdur, "Canlı" ile geri dön
+consoleEl.addEventListener("scroll", () => {
+  const atBottom = consoleEl.scrollTop + consoleEl.clientHeight >= consoleEl.scrollHeight - 40;
+  if (!atBottom && consoleState.follow) {
+    consoleState.follow = false;
+    $("#followChip").classList.add("paused");
   }
 });
+$("#followChip").addEventListener("click", () => {
+  consoleState.follow = true;
+  $("#followChip").classList.remove("paused");
+  consoleEl.scrollTop = consoleEl.scrollHeight;
+});
+
+/* ================= AI Sohbet ================= */
+
+const chatLog = $("#chatLog");
+
+function chatBubble(kind, text) {
+  const el = document.createElement("div");
+  el.className = "bubble " + kind;
+  el.textContent = text;
+  chatLog.appendChild(el);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  return el;
+}
+
+function chatThinking() {
+  const el = document.createElement("div");
+  el.className = "bubble ai thinking";
+  el.innerHTML = "<span></span><span></span><span></span>";
+  chatLog.appendChild(el);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  return el;
+}
+
+function chatPlan(plan) {
+  const el = document.createElement("div");
+  el.className = "plan-card chat-plan";
+  showPlan(plan, el);
+  chatLog.appendChild(el);
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
 
 function showPlan(plan, container) {
   container.classList.remove("hidden");
   container.innerHTML = "";
-  container.dataset.planId = plan.id;
 
   const title = document.createElement("div");
   title.className = "plan-title";
@@ -192,8 +223,7 @@ function showPlan(plan, container) {
   discard.textContent = "Vazgeç";
   discard.addEventListener("click", async () => {
     await api.invoke("plan:discard", plan.id).catch(() => {});
-    container.classList.add("hidden");
-    container.innerHTML = "";
+    container.remove();
   });
   const apply = document.createElement("button");
   apply.className = "btn primary sm";
@@ -205,63 +235,177 @@ function showPlan(plan, container) {
 
 async function applyPlan(plan, container, applyBtn, discardBtn) {
   applyBtn.disabled = true;
-  discardBtn.disabled = true;
+  if (discardBtn) discardBtn.disabled = true;
   try {
     const r = await api.invoke("plan:apply", plan.id);
     if (r.type === "YAML_EDIT") {
       toast("Yapılandırma güncellendi (.bak yedeği alındı)");
       if (r.file === selectedYaml) await selectYaml(r.file);
-      if (r.reloadAvailable) line("Değişikliğin etkili olması için eklentiyi veya sunucuyu yeniden yükleyin (/reload confirm önerilir)", "sys");
+      if (r.reloadAvailable) pushLine("Değişikliğin etkili olması için eklentiyi veya sunucuyu yeniden yükleyin (/reload confirm önerilir)", "sys");
     } else {
       toast("Komutlar uygulandı");
-      line("Plan komutları gönderildi", "sys");
+      pushLine("Plan komutları gönderildi", "sys");
     }
-    container.classList.add("hidden");
-    container.innerHTML = "";
+    container.remove();
   } catch (err) {
     toast(cleanError(err), true);
     applyBtn.disabled = false;
-    discardBtn.disabled = false;
+    if (discardBtn) discardBtn.disabled = false;
   }
 }
 
 async function sendAI(text, btn) {
-  btn.disabled = true;
-  line("> " + text, "usr");
+  chatBubble("user", text);
+  const thinking = chatThinking();
+  if (btn) btn.disabled = true;
   try {
     const result = await api.invoke("ai:prompt", text);
-    if (result.kind === "plan") {
-      line("Öneri hazır, aşağıdan onaylayın", "sys");
-      showPlan(result.plan, $("#planCard"));
-    } else {
-      line(result.summary ? result.summary : "İşlem tamamlandı", "sys");
-    }
+    thinking.remove();
+    if (result.kind === "plan") chatPlan(result.plan);
+    else chatBubble("ai", result.summary || "İşlem tamamlandı.");
     return true;
   } catch (err) {
-    toast(cleanError(err), true);
-    line("Hata: " + cleanError(err), "err");
+    thinking.remove();
+    chatBubble("ai error", cleanError(err));
     return false;
   } finally {
-    btn.disabled = false;
+    if (btn) btn.disabled = false;
   }
 }
 
-$("#promptBtn").addEventListener("click", async () => {
-  const text = $("#promptInput").value.trim();
+$("#chatSend").addEventListener("click", async () => {
+  const text = $("#chatInput").value.trim();
   if (!text) return;
-  if (await sendAI(text, $("#promptBtn"))) $("#promptInput").value = "";
-  updatePromptCount();
+  if (await sendAI(text, $("#chatSend"))) {
+    $("#chatInput").value = "";
+    updatePromptCount();
+  }
 });
 
-// Ctrl+Enter (veya Cmd+Enter) ile gönder
-$("#promptInput").addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("#promptBtn").click();
+$("#chatInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    $("#chatSend").click();
+  }
 });
 
 function updatePromptCount() {
-  $("#promptCount").textContent = `${$("#promptInput").value.length} / 500`;
+  $("#promptCount").textContent = `${$("#chatInput").value.length} / 500`;
 }
-$("#promptInput").addEventListener("input", updatePromptCount);
+$("#chatInput").addEventListener("input", updatePromptCount);
+
+api.on("plan:new", (plan) => chatPlan(plan));
+
+/* ================= Navigasyon + gruplar ================= */
+
+document.querySelectorAll(".nav-group-btn").forEach((btn) =>
+  btn.addEventListener("click", () => btn.parentElement.classList.toggle("open"))
+);
+
+function navigate(view) {
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== view));
+  if (view === "view-log") loadLog();
+  if (view === "view-store") run(loadStore);
+  if (view === "view-backups") run(loadBackups);
+  if (view === "view-config") run(loadYamlList);
+  if (view === "view-settings") run(loadProfiles);
+}
+
+document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => navigate(btn.dataset.view)));
+
+/* ================= Dashboard ================= */
+
+function renderStatus(s) {
+  const pill = $("#statusPill");
+  pill.textContent = s.running ? "Canlı" : "Çevrimdışı";
+  pill.className = "pill " + (s.running ? "live" : "off");
+
+  const toggle = $("#toggleBtn");
+  toggle.textContent = s.running ? "Durdur" : "Başlat";
+  toggle.className = s.running ? "btn danger" : "btn primary";
+  toggle.disabled = !!s.busy;
+
+  const addr = $("#tunnelAddr");
+  addr.textContent = s.tunnel || (s.tunnelRunning ? "Bağlanıyor..." : "Tünel kapalı");
+  addr.dataset.addr = s.tunnel || "";
+  $("#tunnelBtn").textContent = s.tunnelRunning ? "Tüneli Kapat" : "Tüneli Başlat";
+  $("#versionTag").textContent = s.version ? `${s.version}` : "";
+
+  if ($("#profileSelect").value !== s.profileId) refreshProfileSelect();
+}
+
+$("#toggleBtn").addEventListener("click", () =>
+  run(async () => {
+    const status = await api.invoke("status:get");
+    renderStatus(await api.invoke(status.running ? "server:stop" : "server:start"));
+  })
+);
+
+$("#tunnelBtn").addEventListener("click", () =>
+  run(async () => renderStatus(await api.invoke("tunnel:toggle")))
+);
+
+$("#copyBtn").addEventListener("click", async () => {
+  const addr = $("#tunnelAddr").dataset.addr;
+  if (!addr) return toast("Önce tüneli başlatın", true);
+  try {
+    await navigator.clipboard.writeText(addr);
+    toast("Adres kopyalandı");
+  } catch {
+    toast("Kopyalanamadı", true);
+  }
+});
+
+$("#qaBackup").addEventListener("click", () =>
+  run(async () => {
+    await UI.busy($("#qaBackup"), async () => {
+      toast("Yedek alınıyor...");
+      await api.invoke("backups:create");
+      toast("Yedek alındı");
+    });
+  })
+);
+
+$("#qaUpdate").addEventListener("click", () =>
+  run(async () => {
+    await UI.busy($("#qaUpdate"), async () => {
+      await api.invoke("updater:check");
+      toast("Güncellemeler denetleniyor");
+    });
+  })
+);
+
+$("#qaStore").addEventListener("click", () => navigate("view-store"));
+
+// Panel mini oyuncular
+async function refreshMiniPlayers() {
+  if (document.getElementById("view-dashboard").classList.contains("hidden")) return;
+  const names = await api.invoke("players:list").catch(() => null);
+  if (!names) return;
+  const wrap = $("#miniPlayers");
+  wrap.innerHTML = "";
+  if (!names.length) {
+    wrap.innerHTML = '<span class="muted" style="font-size:13px">Çevrimiçi oyuncu yok</span>';
+    return;
+  }
+  const count = document.createElement("span");
+  count.className = "pill live";
+  count.textContent = String(names.length);
+  wrap.appendChild(count);
+  for (const n of names.slice(0, 12)) {
+    const img = document.createElement("img");
+    img.src = `https://mc-heads.net/avatar/${n}/34`;
+    img.alt = n;
+    img.title = n;
+    img.width = 34;
+    img.height = 34;
+    wrap.appendChild(img);
+  }
+}
+setInterval(refreshMiniPlayers, 6000);
+
+/* ================= Admin (canlı komut) ================= */
 
 $("#adminBtn").addEventListener("click", submitAdmin);
 $("#adminInput").addEventListener("keydown", (e) => {
@@ -275,13 +419,15 @@ async function submitAdmin() {
   if (text.startsWith("/")) {
     const ok = await run(async () => {
       await api.invoke("server:command", text.slice(1));
-      line("> " + text, "usr");
+      pushLine("> " + text, "usr");
     });
     if (ok) input.value = "";
   } else {
     if (await sendAI(text, $("#adminBtn"))) input.value = "";
   }
 }
+
+/* ================= Yapılandırma (YAML) ================= */
 
 let selectedYaml = null;
 
@@ -314,23 +460,32 @@ $("#yamlAiBtn").addEventListener("click", async () => {
   const instruction = $("#yamlInstruction").value.trim();
   if (!selectedYaml) return toast("Önce bir dosya seçin", true);
   if (!instruction) return toast("Ne değişsin, yazın", true);
-  const btn = $("#yamlAiBtn");
-  btn.disabled = true;
-  try {
+  await UI.busy($("#yamlAiBtn"), async () => {
     const result = await api.invoke("ai:yaml-edit", { file: selectedYaml, instruction });
     showPlan(result.plan, $("#yamlPlanSlot"));
-  } catch (err) {
-    toast(cleanError(err), true);
-  } finally {
-    btn.disabled = false;
-  }
+  });
 });
 
+/* ================= Mağaza ================= */
+
+let storeTab = "installed";
+
+function setStoreTab(t) {
+  storeTab = t;
+  document.querySelectorAll(".tab[data-store-tab]").forEach((b) => b.classList.toggle("active", b.dataset.storeTab === t));
+  $("#storeInstalled").classList.toggle("hidden", t !== "installed");
+  $("#storeDiscover").classList.toggle("hidden", t !== "discover");
+  if (t === "installed") run(loadInstalled);
+}
+
+document.querySelectorAll(".tab[data-store-tab]").forEach((b) => b.addEventListener("click", () => setStoreTab(b.dataset.storeTab)));
+
+async function loadStore() {
+  setStoreTab(storeTab);
+}
+
 function fmtCount(n) {
-  if (n == null) return "";
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
-  if (n >= 1e3) return (n / 1e3).toFixed(1) + "B";
-  return String(n);
+  return UI.fmtCount(n);
 }
 
 function mcard({ title, description, iconUrl, meta, onClick }) {
@@ -375,12 +530,13 @@ function mcard({ title, description, iconUrl, meta, onClick }) {
   return c;
 }
 
-async function loadPlugins() {
-  const wrap = $("#pluginCards");
-  wrap.innerHTML = "";
+async function loadInstalled() {
+  const wrap = $("#storeInstalled");
+  wrap.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
   const list = await api.invoke("plugins:details");
+  wrap.innerHTML = "";
   if (!list.length) {
-    wrap.innerHTML = '<div class="muted">Henüz eklenti yok.</div>';
+    wrap.innerHTML = '<div class="muted">Henüz eklenti yok. "Keşfet" sekmesinden mod paketi kurabilir veya AI asistana eklenti kurdurabilirsin.</div>';
     return;
   }
   for (const p of list) {
@@ -396,14 +552,23 @@ async function loadPlugins() {
   }
 }
 
+/* ================= İşlem Logu ================= */
+
 async function loadLog() {
   const text = await api.invoke("log:read");
   $("#logText").textContent = text || "Henüz kayıt yok.";
 }
 
+/* ================= Yedekler (timeline) ================= */
+
 function fmtSize(bytes) {
   if (bytes > 1024 ** 3) return (bytes / 1024 ** 3).toFixed(2) + " GB";
   return (bytes / 1024 ** 2).toFixed(1) + " MB";
+}
+
+function backupBadge(name) {
+  if (name.startsWith("pre-restore-")) return { label: "Geri yükleme öncesi", cls: "" };
+  return { label: "Yedek", cls: "auto" };
 }
 
 async function loadBackups() {
@@ -420,17 +585,35 @@ async function loadBackups() {
   }
   for (const b of list) {
     const li = document.createElement("li");
-    li.className = "item-row";
-    const info = document.createElement("span");
-    info.textContent = `${b.name}  ·  ${fmtSize(b.size)}  ·  ${new Date(b.createdAt).toLocaleString("tr-TR")}`;
-    const actions = document.createElement("span");
+    li.className = "tl-item";
+    const head = document.createElement("div");
+    head.className = "tl-head";
+    const badge = document.createElement("span");
+    const bg = backupBadge(b.name);
+    badge.className = "tl-badge " + bg.cls;
+    badge.textContent = bg.label;
+    const title = document.createElement("span");
+    title.textContent = b.name;
+    const date = document.createElement("span");
+    date.className = "muted";
+    date.style.fontSize = "12px";
+    date.textContent = new Date(b.createdAt).toLocaleString("tr-TR") + " · " + fmtSize(b.size);
+    head.append(badge, title, date);
+
+    const actions = document.createElement("div");
     actions.className = "row";
     const restore = document.createElement("button");
     restore.className = "btn ghost sm";
     restore.textContent = "Geri Yükle";
-    restore.addEventListener("click", () => {
-      if (!confirm(`"${b.name}" yedeği yüklensin mi?\nMevcut dünya önce otomatik yedeklenecek.`)) return;
-      run(async () => {
+    restore.addEventListener("click", async () => {
+      const ok = await UI.confirmDialog({
+        title: "Yedeği Geri Yükle",
+        message: `"${b.name}" yedeği yüklensin mi?\nMevcut dünya önce otomatik yedeklenecek.`,
+        okText: "Geri Yükle",
+        danger: true,
+      });
+      if (!ok) return;
+      await run(async () => {
         toast("Geri yükleniyor, lütfen bekleyin...");
         await api.invoke("backups:restore", b.name);
         toast("Yedek geri yüklendi");
@@ -440,25 +623,34 @@ async function loadBackups() {
     const del = document.createElement("button");
     del.className = "btn danger sm";
     del.textContent = "Sil";
-    del.addEventListener("click", () => {
-      if (!confirm(`"${b.name}" silinsin mi?`)) return;
-      run(async () => {
+    del.addEventListener("click", async () => {
+      const ok = await UI.confirmDialog({
+        title: "Yedeği Sil",
+        message: `"${b.name}" silinsin mi?`,
+        okText: "Sil",
+        danger: true,
+      });
+      if (!ok) return;
+      await run(async () => {
         await api.invoke("backups:delete", b.name);
         await loadBackups();
       });
     });
     actions.append(restore, del);
-    li.append(info, actions);
+
+    li.append(head, actions);
     ul.appendChild(li);
   }
 }
 
 $("#backupNowBtn").addEventListener("click", () =>
   run(async () => {
-    toast("Yedek alınıyor...");
-    await api.invoke("backups:create");
-    toast("Yedek alındı");
-    await loadBackups();
+    await UI.busy($("#backupNowBtn"), async () => {
+      toast("Yedek alınıyor...");
+      await api.invoke("backups:create");
+      toast("Yedek alındı");
+      await loadBackups();
+    });
   })
 );
 
@@ -479,6 +671,8 @@ async function currentProfile() {
   const { active, profiles } = await api.invoke("profiles:list");
   return profiles.find((p) => p.id === active);
 }
+
+/* ================= Profiller + Ayarlar ================= */
 
 async function refreshProfileSelect() {
   const { active, profiles } = await api.invoke("profiles:list");
@@ -530,9 +724,15 @@ async function loadProfiles() {
       const del = document.createElement("button");
       del.className = "btn danger sm";
       del.textContent = "Sil";
-      del.addEventListener("click", () => {
-        if (!confirm(`"${p.name}" profili ve tüm dosyaları silinsin mi?`)) return;
-        run(async () => {
+      del.addEventListener("click", async () => {
+        const ok = await UI.confirmDialog({
+          title: "Profili Sil",
+          message: `"${p.name}" profili ve tüm dosyaları silinsin mi?`,
+          okText: "Sil",
+          danger: true,
+        });
+        if (!ok) return;
+        await run(async () => {
           await api.invoke("profiles:delete", p.id);
           await refreshProfileSelect();
           await loadProfiles();
@@ -573,6 +773,8 @@ function saveSettingsFromUI() {
   });
 }
 
+/* ================= Bütünlük + dış bağlantılar ================= */
+
 function renderIntegrity(state) {
   const el = document.getElementById("integrityBanner");
   if (!el) return;
@@ -595,16 +797,18 @@ document.querySelectorAll("[data-ext]").forEach((btn) => {
   btn.addEventListener("click", () => api.invoke("external:open", btn.dataset.ext));
 });
 
+/* ================= Başlangıç ================= */
+
 (async function init() {
+  chatBubble("ai", "Merhaba! Ne yapmak istersin? Örn: “1.20.4'te hard zorlukta, EssentialsX'li bir sunucu kur”.");
   renderStatus(await api.invoke("status:get"));
   await refreshProfileSelect();
+  refreshMiniPlayers();
 
   const info = await api.invoke("system:info");
   $("#ramBadge").textContent = info.lowRam
     ? `${info.ramGb} GB RAM · Akıllı Mod`
     : `${info.ramGb} GB RAM · Standart Mod`;
-  $("#sysInfo").textContent =
-    `Toplam RAM: ${info.ramGb} GB · Mod: ${info.lowRam ? "Akıllı (-Xmx1536M, view-distance 6)" : "Standart (-Xmx4G)"} · Sürüm: ${info.appVersion}`;
 
   const settings = await api.invoke("settings:get");
   $("#setTelemetry").checked = !!settings.telemetry;

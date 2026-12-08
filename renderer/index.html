@@ -332,6 +332,127 @@
       border: 1px solid rgba(251, 191, 36, .35); border-radius: 8px; padding: 8px 10px;
     }
     .update-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  
+    /* --- Rework: nav gruplari --- */
+    .nav-group { display: flex; flex-direction: column; gap: 2px; }
+    .nav-group-btn {
+      display: flex; align-items: center; gap: 6px;
+      background: none; border: none; color: var(--muted);
+      font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .07em;
+      padding: 6px 8px; cursor: pointer; text-align: left; border-radius: 6px;
+      transition: color .15s ease;
+    }
+    .nav-group-btn:hover { color: var(--text); }
+    .g-chevron { display: inline-block; font-size: 10px; transition: transform .18s ease; }
+    .nav-group.open .g-chevron { transform: rotate(90deg); }
+    .nav-items { display: flex; flex-direction: column; gap: 2px; }
+    .nav-group:not(.open) .nav-items { display: none; }
+
+    /* --- Rework: dashboard --- */
+    .dash-grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 14px; }
+    @media (max-width: 1080px) { .dash-grid { grid-template-columns: 1fr 1fr; } .dash-players { grid-column: span 2; } }
+    .dash-kicker { font-size: 11px; font-weight: 700; letter-spacing: .07em; color: var(--muted); }
+    .dash-status { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+    .dash-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .dash-actions { display: flex; flex-direction: column; gap: 8px; }
+    .dash-actions .btn { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-start; }
+    .mini-players { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 36px; }
+    .mini-players img { width: 34px; height: 34px; border-radius: 8px; image-rendering: pixelated; }
+
+    /* --- Rework: AI sohbet --- */
+    .chat-log { display: flex; flex-direction: column; gap: 8px; max-height: 280px; min-height: 60px; overflow-y: auto; padding: 2px; }
+    .bubble {
+      max-width: 80%; padding: 9px 13px; border-radius: 12px;
+      font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+      animation: popIn .2s ease;
+    }
+    .bubble.user { align-self: flex-end; background: var(--accent); color: #042f2e; font-weight: 600; border-bottom-right-radius: 4px; }
+    .bubble.ai { align-self: flex-start; background: var(--surface2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .bubble.ai.error { border-color: var(--danger); color: #fca5a5; }
+    .bubble.thinking { display: flex; gap: 4px; align-items: center; padding: 13px 14px; }
+    .bubble.thinking span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: blinkdot 1.2s infinite; }
+    .bubble.thinking span:nth-child(2) { animation-delay: .2s; }
+    .bubble.thinking span:nth-child(3) { animation-delay: .4s; }
+    @keyframes blinkdot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+    .chat-plan { align-self: stretch; max-width: 100%; }
+
+    /* --- Rework: sekmeler --- */
+    .tabs { display: flex; gap: 6px; align-items: center; }
+    .tab {
+      background: none; border: 1px solid transparent; color: var(--muted);
+      padding: 8px 14px; border-radius: 999px; cursor: pointer;
+      font: inherit; font-weight: 600; transition: background .15s ease, color .15s ease, border-color .15s ease;
+    }
+    .tab:hover { color: var(--text); background: var(--surface2); }
+    .tab.active { background: var(--surface2); color: var(--accent-hi); border-color: var(--border); }
+
+    /* --- Rework: konsol arac cubugu --- */
+    .console-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .chips { display: flex; gap: 6px; }
+    .chip {
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; cursor: pointer;
+      transition: color .15s ease, border-color .15s ease, background .15s ease;
+    }
+    .chip:hover { color: var(--text); }
+    .chip.active { color: var(--accent-hi); border-color: var(--accent-dk); background: rgba(16, 185, 129, .08); }
+    .chip.paused { opacity: .45; }
+    #consoleSearch {
+      width: 210px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 999px;
+      padding: 6px 12px; font: inherit; outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    #consoleSearch:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16, 185, 129, .15); }
+
+    /* --- Rework: yedek timeline --- */
+    .timeline { list-style: none; display: flex; flex-direction: column; padding-left: 18px; }
+    .tl-item { position: relative; padding: 10px 0 10px 16px; border-left: 2px solid var(--border); }
+    .tl-item::before {
+      content: ""; position: absolute; left: -8px; top: 16px;
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--accent); border: 2px solid var(--bg);
+    }
+    .tl-item:first-child::before { background: var(--accent-hi); box-shadow: 0 0 0 4px rgba(16, 185, 129, .15); }
+    .tl-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .tl-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+    .tl-badge.auto { color: var(--accent-hi); border-color: var(--accent-dk); background: rgba(16, 185, 129, .08); }
+
+    /* --- Rework: oyuncu satirlari --- */
+    .plist { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .prow {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+      animation: popIn .18s ease;
+    }
+    .prow img { width: 36px; height: 36px; border-radius: 8px; image-rendering: pixelated; }
+    .prow .pname { font-weight: 700; min-width: 110px; }
+
+    /* --- Rework: modal --- */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; z-index: 50; animation: fadeIn .15s ease; }
+    @keyframes fadeIn { from { opacity: 0; } }
+    .modal {
+      width: min(420px, 90vw); background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, .5); animation: popIn .18s ease;
+    }
+    .modal-title { font-weight: 700; font-size: 15px; }
+    .modal-message { color: var(--muted); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+    /* --- Rework: spinner & skeleton --- */
+    .spinner {
+      width: 14px; height: 14px; border-radius: 50%; display: inline-block;
+      border: 2px solid rgba(255, 255, 255, .25); border-top-color: currentColor;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .skel {
+      height: 68px; border-radius: 12px;
+      background: linear-gradient(90deg, var(--surface) 25%, var(--surface2) 50%, var(--surface) 75%);
+      background-size: 200% 100%; animation: shimmer 1.2s infinite;
+    }
+    @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   </style>
 </head>
 <body>
@@ -349,16 +470,40 @@
       CraftMind
     </div>
 
-    <nav class="nav">
-      <button class="nav-btn active" data-view="view-server"><span data-icon="server"></span>Sunucu &amp; AI</button>
-      <button class="nav-btn" data-view="view-config"><span data-icon="file"></span>Yapılandırma</button>
-      <button class="nav-btn" data-view="view-backups"><span data-icon="archive"></span>Yedekler</button>
-      <button class="nav-btn" data-view="view-players"><span data-icon="users"></span>Oyuncular</button>
-      <button class="nav-btn" data-view="view-modpacks"><span data-icon="box"></span>Mod Paketleri</button>
-      <button class="nav-btn" data-view="view-discord"><span data-icon="chat"></span>Discord</button>
-      <button class="nav-btn" data-view="view-plugins"><span data-icon="plug"></span>Eklentiler</button>
-      <button class="nav-btn" data-view="view-log"><span data-icon="log"></span>İşlem Logu</button>
-      <button class="nav-btn" data-view="view-settings"><span data-icon="sliders"></span>Ayarlar</button>
+    <nav class="nav" id="nav">
+      <div class="nav-group open">
+        <button class="nav-group-btn" type="button"><span class="g-chevron">&#9656;</span>SUNUCU</button>
+        <div class="nav-items">
+          <button class="nav-btn active" data-view="view-dashboard"><span data-icon="server"></span>Panel</button>
+        </div>
+      </div>
+      <div class="nav-group open">
+        <button class="nav-group-btn" type="button"><span class="g-chevron">&#9656;</span>İÇERİK</button>
+        <div class="nav-items">
+          <button class="nav-btn" data-view="view-store"><span data-icon="box"></span>Mağaza</button>
+          <button class="nav-btn" data-view="view-config"><span data-icon="file"></span>Yapılandırma</button>
+        </div>
+      </div>
+      <div class="nav-group open">
+        <button class="nav-group-btn" type="button"><span class="g-chevron">&#9656;</span>OPERASYON</button>
+        <div class="nav-items">
+          <button class="nav-btn" data-view="view-players"><span data-icon="users"></span>Oyuncular</button>
+          <button class="nav-btn" data-view="view-backups"><span data-icon="archive"></span>Yedekler</button>
+        </div>
+      </div>
+      <div class="nav-group open">
+        <button class="nav-group-btn" type="button"><span class="g-chevron">&#9656;</span>BAĞLANTILAR</button>
+        <div class="nav-items">
+          <button class="nav-btn" data-view="view-discord"><span data-icon="chat"></span>Discord</button>
+        </div>
+      </div>
+      <div class="nav-group open">
+        <button class="nav-group-btn" type="button"><span class="g-chevron">&#9656;</span>SİSTEM</button>
+        <div class="nav-items">
+          <button class="nav-btn" data-view="view-log"><span data-icon="terminal"></span>İşlem Logu</button>
+          <button class="nav-btn" data-view="view-settings"><span data-icon="sliders"></span>Ayarlar</button>
+        </div>
+      </div>
     </nav>
 
     <div class="partners">
@@ -386,33 +531,59 @@
     <header class="topbar">
       <span class="badge" id="ramBadge">Yükleniyor...</span>
       <select id="profileSelect" title="Sunucu profili"></select>
-      <span class="pill off" id="statusPill">Çevrimdışı</span>
-      <span class="muted" id="versionTag"></span>
-
-      <div class="tunnel">
-        <span class="muted">TCP Tünel</span>
-        <code id="tunnelAddr" data-addr="">Tünel kapalı</code>
-        <button class="icon-btn" id="copyBtn" title="Kopyala"><span data-icon="copy"></span></button>
-        <button class="btn ghost sm" id="tunnelBtn">Tüneli Başlat</button>
-      </div>
-
       <div class="spacer"></div>
-      <button class="btn primary" id="toggleBtn">Başlat</button>
+      <span class="muted">CraftMind Panel</span>
     </header>
 
-    <section class="view" id="view-server">
-      <div class="prompt-card">
-        <label for="promptInput">Ne yapmak istersin?</label>
-        <textarea id="promptInput" rows="3" maxlength="500"
-                  placeholder="Örn: 1.20.4 sürümünde hard zorlukta, EssentialsX'li bir sunucu kur"></textarea>
-        <div class="row end">
-          <span class="muted" id="promptCount">0 / 500</span>
-          <button class="btn primary send-btn" id="promptBtn" title="Gönder (Ctrl+Enter)">Gönder</button>
+    <section class="view" id="view-dashboard">
+      <div class="dash-grid">
+        <div class="card dash-status">
+          <div class="dash-kicker">SUNUCU</div>
+          <div class="dash-main">
+            <span class="pill off" id="statusPill">Çevrimdışı</span>
+            <span class="muted" id="versionTag"></span>
+          </div>
+          <div class="tunnel">
+            <span class="muted">TCP Tünel</span>
+            <code id="tunnelAddr" data-addr="">Tünel kapalı</code>
+            <button class="icon-btn" id="copyBtn" title="Kopyala"><span data-icon="copy"></span></button>
+            <button class="btn ghost sm" id="tunnelBtn">Tüneli Başlat</button>
+          </div>
+          <button class="btn primary" id="toggleBtn">Başlat</button>
+        </div>
+        <div class="card dash-actions">
+          <div class="dash-kicker">HIZLI İŞLEMLER</div>
+          <button class="btn ghost" id="qaBackup"><span data-icon="archive"></span>Şimdi Yedekle</button>
+          <button class="btn ghost" id="qaUpdate"><span data-icon="sliders"></span>Güncellemeleri Denetle</button>
+          <button class="btn ghost" id="qaStore"><span data-icon="box"></span>Mağazayı Aç</button>
+        </div>
+        <div class="card dash-players">
+          <div class="dash-kicker">OYUNCULAR</div>
+          <div id="miniPlayers" class="mini-players"><span class="muted">&mdash;</span></div>
         </div>
       </div>
 
-      <div class="plan-card hidden" id="planCard"></div>
+      <div class="prompt-card">
+        <label>AI Asistan</label>
+        <div id="chatLog" class="chat-log"></div>
+        <div class="ai-bar">
+          <input type="text" id="chatInput" maxlength="500"
+                 placeholder="Ne yapmak istersin? Örn: EssentialsX'li 1.20.4 sunucu kur" />
+          <button class="btn primary send-btn" id="chatSend" title="Gönder (Enter)">Gönder</button>
+        </div>
+        <div class="row end"><span class="muted" id="promptCount">0 / 500</span></div>
+      </div>
 
+      <div class="console-toolbar">
+        <div class="chips">
+          <button class="chip active" data-cf="all">Tümü</button>
+          <button class="chip" data-cf="info">Bilgi</button>
+          <button class="chip" data-cf="warn">Uyarı</button>
+          <button class="chip" data-cf="err">Hata</button>
+        </div>
+        <input type="text" id="consoleSearch" placeholder="Konsolda ara..." />
+        <button class="chip" id="followChip" title="Otomatik kaydırmayı aç/kapat">&darr; Canlı</button>
+      </div>
       <div id="console"></div>
 
       <div class="ai-bar">
@@ -473,15 +644,36 @@
           <button class="btn ghost sm" id="bkSaveBtn">Yedek Ayarlarını Kaydet</button>
         </div>
       </div>
-      <ul class="list" id="backupList"></ul>
+      <ul class="timeline" id="backupList"></ul>
     </section>
 
-    <section class="view hidden" id="view-plugins">
-      <h3><span data-icon="plug"></span>Kurulu Eklentiler</h3>
-      <button class="sponsor-typing" data-ext="vexarisUtm" title="vexaris.net · CraftMind sponsoru">
-        <span class="sponsor-prefix">Sponsor</span><span class="sponsor-text"></span><span class="caret"></span>
-      </button>
-      <div class="mcard-list" id="pluginCards"></div>
+    <section class="view hidden" id="view-store">
+      <div class="tabs">
+        <button class="tab active" data-store-tab="installed">Kurulu</button>
+        <button class="tab" data-store-tab="discover">Keşfet</button>
+        <div class="spacer"></div>
+        <button class="sponsor-typing" data-ext="vexarisUtm" title="vexaris.net · CraftMind sponsoru">
+          <span class="sponsor-prefix">Sponsor</span><span class="sponsor-text"></span><span class="caret"></span>
+        </button>
+      </div>
+      <div id="storeInstalled" class="mcard-list"></div>
+      <div id="storeDiscover" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <h3><span data-icon="box"></span>Hazır Mod Paketleri (Modrinth)</h3>
+        <div class="row">
+          <input type="text" id="mpQuery" placeholder="Örn: Cobblemon, Better MC, All The Mods" />
+          <button class="btn primary sm" id="mpSearch">Ara</button>
+        </div>
+        <ul class="list" id="mpResults"></ul>
+        <div class="card hidden" id="mpInstall">
+          <div class="plan-title" id="mpTitle"></div>
+          <div class="row">
+            <select id="mpVersion"></select>
+            <input type="text" id="mpName" maxlength="32" placeholder="Profil adı" />
+            <button class="btn primary sm" id="mpGo">Kur</button>
+          </div>
+          <div class="muted" style="font-size:12px">Paket ayrı bir sunucu profili olarak kurulur. Kurulum sırasında sunucu başlatılamaz.</div>
+        </div>
+      </div>
     </section>
 
     <section class="view hidden" id="view-log">
@@ -537,29 +729,10 @@
         <div class="plan-title">Lag Raporu</div>
         <div id="lagText" style="white-space:pre-wrap"></div>
       </div>
-      <div class="players-grid" id="playerGrid"></div>
+      <ul class="plist" id="playerGrid"></ul>
     </section>
 
-    <section class="view hidden" id="view-modpacks">
-      <h3><span data-icon="box"></span>Hazır Mod Paketleri (Modrinth)</h3>
-      <button class="sponsor-typing" data-ext="vexarisUtm" title="vexaris.net · CraftMind sponsoru">
-        <span class="sponsor-prefix">Sponsor</span><span class="sponsor-text"></span><span class="caret"></span>
-      </button>
-      <div class="row">
-        <input type="text" id="mpQuery" placeholder="Örn: Cobblemon, Better MC, All The Mods" />
-        <button class="btn primary sm" id="mpSearch">Ara</button>
-      </div>
-      <ul class="list" id="mpResults"></ul>
-      <div class="card hidden" id="mpInstall">
-        <div class="plan-title" id="mpTitle"></div>
-        <div class="row">
-          <select id="mpVersion"></select>
-          <input type="text" id="mpName" maxlength="32" placeholder="Profil adı" />
-          <button class="btn primary sm" id="mpGo">Kur</button>
-        </div>
-        <div class="muted" style="font-size:12px">Paket ayrı bir sunucu profili olarak kurulur. Kurulum sırasında sunucu başlatılamaz.</div>
-      </div>
-    </section>
+
 
     <section class="view hidden" id="view-discord">
       <div class="card">
@@ -579,6 +752,7 @@
 
   <div id="updateCard" class="update-card hidden"></div>
   <div id="toast" class="toast hidden"></div>
+  <script src="ui.js"></script>
   <script src="renderer.js"></script>
   <script src="extras.js"></script>
   <script src="updater.js"></script>

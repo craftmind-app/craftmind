@@ -1,10 +1,8 @@
-// Klasik script olarak renderer.js ile aynı global scope'u paylaştığı için
+// Klasik script olarak renderer.js/ui.js ile aynı global scope'u paylaştığı için
 // (const api, let toastTimer çakışması) tüm dosya IIFE içinde izole edilir.
 (function () {
 const api = window.craft;
 const q = (s) => document.querySelector(s);
-
-// İkonlar (users, box, chat dahil) renderer.js'teki ICONS tarafından basılır.
 
 let toastTimer;
 function toast(msg, isError = false) {
@@ -61,48 +59,60 @@ async function typeSponsor(el) {
 }
 document.querySelectorAll(".sponsor-text").forEach((el) => typeSponsor(el));
 
-/* ---------- Oyuncular ---------- */
+/* ---------- Oyuncular (kompakt liste) ---------- */
 
 let lastPlayersKey = "";
 
-async function act(name, type, arg = null, msg = null) {
-  if (msg && !confirm(msg)) return;
+function fmtCount(n) {
+  return UI.fmtCount(n);
+}
+
+async function act(name, type, arg = null, confirmOpts = null) {
+  if (confirmOpts) {
+    const ok = await UI.confirmDialog(confirmOpts);
+    if (!ok) return;
+  }
   const r = await guard(() => api.invoke("player:action", { name, type, arg }));
   if (r) toast(r);
 }
 
-function playerCard(name) {
-  const c = document.createElement("div");
-  c.className = "pcard";
+function playerRow(name) {
+  const li = document.createElement("li");
+  li.className = "prow";
 
   const img = document.createElement("img");
-  img.src = `https://mc-heads.net/avatar/${name}/64`;
+  img.src = `https://mc-heads.net/avatar/${name}/36`;
   img.alt = name;
-  img.width = 64;
-  img.height = 64;
+  img.width = 36;
+  img.height = 36;
 
-  const nm = document.createElement("div");
+  const nm = document.createElement("span");
   nm.className = "pname";
   nm.textContent = name;
 
-  const btns = document.createElement("div");
-  btns.className = "pbtns";
+  const actions = document.createElement("div");
+  actions.className = "row";
   const add = (label, cls, fn) => {
     const b = document.createElement("button");
     b.className = `btn ${cls} sm`;
     b.textContent = label;
     b.addEventListener("click", fn);
-    btns.appendChild(b);
+    actions.appendChild(b);
   };
-  add("OP Yap", "ghost", () => act(name, "op"));
+  add("OP", "ghost", () => act(name, "op"));
   add("OP Al", "ghost", () => act(name, "deop"));
-  add("Kick", "ghost", () => act(name, "kick", null, `${name} atılsın mı?`));
-  add("Ban", "danger", () => act(name, "ban", null, `${name} yasaklansın mı?`));
-  add("Envanteri Temizle", "ghost", () => act(name, "clear", null, `${name} envanteri temizlensin mi?`));
+  add("Kick", "ghost", () =>
+    act(name, "kick", null, { title: "Oyuncuyu At", message: `${name} sunucudan atılsın mı?`, okText: "At", danger: true })
+  );
+  add("Ban", "danger", () =>
+    act(name, "ban", null, { title: "Oyuncuyu Yasakla", message: `${name} sunucudan yasaklansın mı?`, okText: "Yasakla", danger: true })
+  );
+  add("Temizle", "ghost", () =>
+    act(name, "clear", null, { title: "Envanteri Temizle", message: `${name} adlı oyuncunun envanteri temizlensin mi?`, okText: "Temizle" })
+  );
 
   const row = document.createElement("div");
   row.className = "row";
-  row.style.width = "100%";
   const sel = document.createElement("select");
   for (const m of ["survival", "creative", "spectator", "adventure"]) {
     const o = document.createElement("option");
@@ -116,8 +126,8 @@ function playerCard(name) {
   go.addEventListener("click", () => act(name, "gamemode", sel.value));
   row.append(sel, go);
 
-  c.append(img, nm, btns, row);
-  return c;
+  li.append(img, nm, actions, row);
+  return li;
 }
 
 async function loadPlayers() {
@@ -127,23 +137,26 @@ async function loadPlayers() {
   if (key === lastPlayersKey) return;
   lastPlayersKey = key;
 
-  const grid = q("#playerGrid");
-  grid.innerHTML = "";
+  const ul = q("#playerGrid");
+  ul.innerHTML = "";
   if (!names.length) {
-    grid.innerHTML = '<div class="muted">Çevrimiçi oyuncu görünmüyor. Yenile düğmesine basın veya sunucunun açık olduğundan emin olun.</div>';
+    ul.innerHTML = '<li class="muted">Çevrimiçi oyuncu görünmüyor. Yenile düğmesine basın veya sunucunun açık olduğundan emin olun.</li>';
     return;
   }
-  names.forEach((n) => grid.appendChild(playerCard(n)));
+  names.forEach((n) => ul.appendChild(playerRow(n)));
 }
 
 q("#plRefresh").addEventListener("click", async () => {
+  lastPlayersKey = "";
   await guard(() => api.invoke("players:refresh"));
   setTimeout(loadPlayers, 1200);
 });
 
 q("#sparkInstall").addEventListener("click", async () => {
-  const msg = await guard(() => api.invoke("spark:install"));
-  if (msg) toast(msg);
+  await UI.busy(q("#sparkInstall"), async () => {
+    const msg = await guard(() => api.invoke("spark:install"));
+    if (msg) toast(msg);
+  });
 });
 
 q("#sparkBtn").addEventListener("click", async () => {
@@ -160,16 +173,9 @@ setInterval(() => {
   if (!q("#view-players").classList.contains("hidden")) loadPlayers();
 }, 5000);
 
-/* ---------- Mod Paketleri ---------- */
+/* ---------- Mağaza: Keşfet (Modrinth mod paketleri) ---------- */
 
 let pickedPack = null;
-
-function fmtCount(n) {
-  if (n == null) return "";
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
-  if (n >= 1e3) return (n / 1e3).toFixed(1) + "B";
-  return String(n);
-}
 
 async function searchPacks() {
   const term = q("#mpQuery").value.trim();
@@ -251,9 +257,16 @@ q("#mpGo").addEventListener("click", async () => {
   if (!pickedPack) return;
   const versionId = q("#mpVersion").value;
   const name = q("#mpName").value.trim() || pickedPack.title;
-  if (!confirm(`"${name}" kurulsun mu? Bu işlem uzun sürebilir.`)) return;
-  const r = await guard(() => api.invoke("modpack:install", { name, versionId }));
-  if (r) toast("Kurulum başladı, ilerlemeyi İşlem Logu'ndan takip edin");
+  const ok = await UI.confirmDialog({
+    title: "Mod Paketi Kur",
+    message: `"${name}" kurulsun mu?\nBu işlem uzun sürebilir ve ayrı bir profil oluşturur.`,
+    okText: "Kur",
+  });
+  if (!ok) return;
+  await UI.busy(q("#mpGo"), async () => {
+    const r = await guard(() => api.invoke("modpack:install", { name, versionId }));
+    if (r) toast("Kurulum başladı, ilerlemeyi konsoldan takip edin");
+  });
 });
 
 /* ---------- Discord ---------- */

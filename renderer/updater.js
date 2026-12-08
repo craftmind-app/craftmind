@@ -165,9 +165,12 @@ async function startDownload() {
 
 async function startInstall() {
   if (serverRunningNow) {
-    const ok = window.confirm(
-      "Açık Minecraft sunucusu güvenli şekilde kapatılacak ve CraftMind yeniden başlatılarak güncelleme kurulacak. Devam edilsin mi?"
-    );
+    const ok = await UI.confirmDialog({
+      title: "Güncellemeyi Kur",
+      message:
+        "Açık Minecraft sunucusu güvenli şekilde kapatılacak ve CraftMind yeniden başlatılarak güncelleme kurulacak. Devam edilsin mi?",
+      okText: "Kapat ve Kur",
+    });
     if (!ok) return;
   }
   try {
