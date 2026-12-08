@@ -42,6 +42,9 @@
     .nav-btn:hover { background: var(--surface2); color: var(--text); }
     .nav-btn:active { transform: translateX(2px) scale(.98); }
     .nav-btn.active { background: var(--surface2); color: var(--accent-hi); border-color: var(--border); }
+    .nav-btn svg { transition: transform .18s ease, stroke-width .15s ease; }
+    .nav-btn:hover svg { transform: scale(1.12); }
+    .nav-btn.active svg { color: var(--accent-hi); }
 
     .banner { margin: 8px 16px 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; background: #fbbf2422; border: 1px solid #fbbf24; color: #fde68a; }
     .banner button { margin-left: 8px; }
@@ -75,7 +78,10 @@
     .icon-btn {
       background: var(--surface2); border: 1px solid var(--border);
       border-radius: 6px; padding: 5px; cursor: pointer; display: flex;
+      color: var(--muted); transition: color .15s ease, border-color .15s ease, transform .06s ease;
     }
+    .icon-btn:hover { color: var(--accent-hi); border-color: var(--accent-dk); transform: scale(1.08); }
+    .icon-btn:active { transform: scale(.95); }
 
     .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .topbar {
