@@ -435,6 +435,7 @@ function registerIPC() {
 
   ipcMain.handle("log:read", () => readActionLog(20000));
   ipcMain.handle("plugins:list", () => install.listPlugins(activeDir()));
+  ipcMain.handle("plugins:details", () => install.modrinthDetails(activeDir()));
 
   ipcMain.handle("yaml:list", () => cfg.listConfigs());
   ipcMain.handle("yaml:read", (_e, file) => cfg.readConfig(String(file)));
@@ -535,7 +536,7 @@ function registerIPC() {
   ipcMain.handle("updater:install", () => updater.install());
 
   ipcMain.handle("external:open", (_e, key) => {
-    const urls = { hosting: C.HOSTING_URL, ai: C.VEXARIS_URL, vexaris: C.VEXARIS_URL, site: C.SITE_URL, support: C.SUPPORT_URL };
+    const urls = { hosting: C.HOSTING_URL, ai: C.VEXARIS_URL, vexaris: C.VEXARIS_URL, vexarisUtm: C.VEXARIS_PANEL_URL, site: C.SITE_URL, support: C.SUPPORT_URL };
     if (urls[key]) shell.openExternal(urls[key]);
   });
 }

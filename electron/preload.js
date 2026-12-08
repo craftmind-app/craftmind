@@ -4,7 +4,7 @@ const INVOKE_CHANNELS = [
   "system:info", "status:get", "settings:get", "settings:set",
   "ai:prompt", "ai:yaml-edit", "plan:apply", "plan:discard",
   "server:start", "server:stop", "server:command", "tunnel:toggle",
-  "log:read", "plugins:list", "external:open",
+  "log:read", "plugins:list", "plugins:details", "external:open",
   "yaml:list", "yaml:read",
   "backups:list", "backups:create", "backups:restore", "backups:delete",
   "profiles:list", "profiles:create", "profiles:switch", "profiles:update", "profiles:delete",

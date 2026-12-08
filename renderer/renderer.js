@@ -12,6 +12,8 @@ const ICONS = {
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
   chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
 };
 
 // stroke currentColor: ikonlar bulunduğu butonun rengini alır (hover çalışır)
@@ -44,16 +46,37 @@ async function run(fn) {
 }
 
 const consoleEl = $("#console");
+// CMD tarzı renklendirme: zaman damgası sönük, seviyeye göre renkli gövde
 function line(text, cls = "") {
   const div = document.createElement("div");
-  div.textContent = text;
-  if (cls) div.className = cls;
+  const raw = String(text);
+  if (cls) {
+    div.className = cls;
+    div.textContent = raw;
+  } else {
+    const m = raw.match(/^(\[\d{1,2}:\d{2}:\d{2}\])\s*(.*)$/);
+    if (m) {
+      const ts = document.createElement("span");
+      ts.className = "ts";
+      ts.textContent = m[1] + " ";
+      const body = document.createElement("span");
+      body.textContent = m[2];
+      if (/\bERROR\b|Exception/.test(m[2])) body.classList.add("err");
+      else if (/\bWARN\b/.test(m[2])) body.classList.add("warn");
+      else if (/]: <[^>]{1,20}>/.test(m[2])) body.classList.add("chat");
+      else if (/^Done \(.*\)!$/.test(m[2])) body.classList.add("ok");
+      div.append(ts, body);
+    } else {
+      div.textContent = raw;
+      if (/ERROR|Exception/.test(raw)) div.className = "err";
+    }
+  }
   consoleEl.appendChild(div);
   while (consoleEl.childElementCount > 600) consoleEl.firstElementChild.remove();
   consoleEl.scrollTop = consoleEl.scrollHeight;
 }
 
-api.on("console:line", (text) => line(text, /ERROR|Exception/.test(text) ? "err" : ""));
+api.on("console:line", (text) => line(text));
 api.on("log:append", (text) => line(text, "sys"));
 api.on("status:update", (s) => renderStatus(s));
 api.on("plan:new", (plan) => {
@@ -67,7 +90,7 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== btn.dataset.view));
     const v = btn.dataset.view;
     if (v === "view-log") loadLog();
-    if (v === "view-plugins") loadPlugins();
+    if (v === "view-plugins") run(loadPlugins);
     if (v === "view-backups") run(loadBackups);
     if (v === "view-config") run(loadYamlList);
     if (v === "view-settings") run(loadProfiles);
@@ -303,19 +326,74 @@ $("#yamlAiBtn").addEventListener("click", async () => {
   }
 });
 
+function fmtCount(n) {
+  if (n == null) return "";
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "B";
+  return String(n);
+}
+
+function mcard({ title, description, iconUrl, meta, onClick }) {
+  const c = document.createElement("div");
+  c.className = "mcard";
+  if (iconUrl) {
+    const img = document.createElement("img");
+    img.className = "micon";
+    img.src = iconUrl;
+    img.alt = "";
+    img.loading = "lazy";
+    c.appendChild(img);
+  } else {
+    const av = document.createElement("div");
+    av.className = "micon mletter";
+    av.textContent = (title[0] || "?").toUpperCase();
+    c.appendChild(av);
+  }
+  const body = document.createElement("div");
+  body.className = "mbody";
+  const t = document.createElement("div");
+  t.className = "mtitle";
+  t.textContent = title;
+  body.appendChild(t);
+  if (description) {
+    const d = document.createElement("div");
+    d.className = "mdesc";
+    d.textContent = description;
+    body.appendChild(d);
+  }
+  if (meta) {
+    const m = document.createElement("div");
+    m.className = "mmeta";
+    m.textContent = meta;
+    body.appendChild(m);
+  }
+  c.appendChild(body);
+  if (onClick) {
+    c.classList.add("linkable");
+    c.addEventListener("click", onClick);
+  }
+  return c;
+}
+
 async function loadPlugins() {
-  const list = await api.invoke("plugins:list");
-  const ul = $("#pluginList");
-  ul.innerHTML = "";
+  const wrap = $("#pluginCards");
+  wrap.innerHTML = "";
+  const list = await api.invoke("plugins:details");
   if (!list.length) {
-    ul.innerHTML = '<li class="muted">Henüz eklenti yok.</li>';
+    wrap.innerHTML = '<div class="muted">Henüz eklenti yok.</div>';
     return;
   }
-  list.forEach((name) => {
-    const li = document.createElement("li");
-    li.textContent = name;
-    ul.appendChild(li);
-  });
+  for (const p of list) {
+    wrap.appendChild(
+      mcard({
+        title: p.title,
+        description: p.description,
+        iconUrl: p.iconUrl,
+        meta: p.downloads != null ? `${p.file} · ${fmtCount(p.downloads)} indirme · Modrinth` : `${p.file} · yerel`,
+        onClick: p.url ? () => window.open(p.url, "_blank") : null,
+      })
+    );
+  }
 }
 
 async function loadLog() {

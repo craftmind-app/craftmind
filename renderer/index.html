@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' https://mc-heads.net data:" />
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' https://mc-heads.net https://cdn.modrinth.com data:" />
   <title>CraftMind</title>
   <style>
     :root {
@@ -150,6 +150,10 @@
     #console .err { color: var(--danger); }
     #console .sys { color: var(--accent-hi); }
     #console .usr { color: var(--text); font-weight: 600; }
+    #console .ts { color: #52525b; }
+    #console .warn { color: #fbbf24; }
+    #console .chat { color: #67e8f9; }
+    #console .ok { color: var(--accent-hi); }
     /* Sohbet tarzı yuvarlak AI input barı: input ve buton tek kapsayıcıda */
     .ai-bar {
       display: flex; align-items: center; gap: 8px;
@@ -231,7 +235,53 @@
     .form-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .form-row label { color: var(--muted); font-size: 13px; min-width: 150px; }
     input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
-    h3 { font-size: 15px; }
+    h3 { font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    h3 svg { color: var(--accent); flex-shrink: 0; }
+
+    /* Modrinth kartları (eklentiler + mod paketleri) */
+    .mcard-list { display: flex; flex-direction: column; gap: 10px; }
+    .mcard {
+      display: flex; gap: 12px; align-items: flex-start;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      list-style: none;
+    }
+    .mcard.linkable { cursor: pointer; transition: border-color .15s ease, transform .12s ease, box-shadow .15s ease; }
+    .mcard.linkable:hover {
+      border-color: var(--accent-dk);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+    }
+    .micon {
+      width: 44px; height: 44px; border-radius: 10px; object-fit: cover;
+      flex-shrink: 0; background: var(--surface2);
+    }
+    .mletter {
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 18px; color: var(--accent-hi);
+    }
+    .mbody { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .mtitle { font-weight: 700; }
+    .mdesc { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+    .mmeta { font-size: 12px; font-family: ui-monospace, monospace; color: var(--muted); }
+
+    /* Animasyonlu sponsor yazısı */
+    .sponsor-typing {
+      align-self: flex-start; display: inline-flex; align-items: center;
+      background: rgba(16, 185, 129, .07); border: 1px solid var(--accent-dk);
+      color: var(--accent-hi); border-radius: 999px; padding: 7px 14px;
+      font: inherit; font-size: 13px; cursor: pointer;
+      transition: background .15s ease, transform .12s ease;
+    }
+    .sponsor-typing:hover { background: rgba(16, 185, 129, .16); transform: translateY(-1px); }
+    .sponsor-prefix {
+      color: var(--muted); margin-right: 8px; font-size: 11px;
+      text-transform: uppercase; letter-spacing: .05em;
+    }
+    .caret {
+      width: 2px; height: 14px; background: var(--accent-hi);
+      margin-left: 3px; animation: blink 1s steps(1) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
 
     .toast {
       position: fixed; bottom: 20px; right: 20px;
@@ -375,7 +425,7 @@
     <section class="view hidden" id="view-config">
       <div class="split">
         <div class="pane side">
-          <h3>Plugin Yapılandırmaları</h3>
+          <h3><span data-icon="wrench"></span>Plugin Yapılandırmaları</h3>
           <ul class="list" id="yamlList"></ul>
         </div>
         <div class="pane main-pane">
@@ -393,7 +443,7 @@
 
     <section class="view hidden" id="view-backups">
       <div class="row">
-        <h3>Dünya Yedekleri</h3>
+        <h3><span data-icon="archive"></span>Dünya Yedekleri</h3>
         <div class="spacer"></div>
         <button class="btn primary sm" id="backupNowBtn">Şimdi Yedekle</button>
       </div>
@@ -427,18 +477,21 @@
     </section>
 
     <section class="view hidden" id="view-plugins">
-      <h3>Kurulu Eklentiler</h3>
-      <ul class="list" id="pluginList"></ul>
+      <h3><span data-icon="plug"></span>Kurulu Eklentiler</h3>
+      <button class="sponsor-typing" data-ext="vexarisUtm" title="vexaris.net · CraftMind sponsoru">
+        <span class="sponsor-prefix">Sponsor</span><span class="sponsor-text"></span><span class="caret"></span>
+      </button>
+      <div class="mcard-list" id="pluginCards"></div>
     </section>
 
     <section class="view hidden" id="view-log">
-      <h3>İşlem Logu</h3>
+      <h3><span data-icon="terminal"></span>İşlem Logu</h3>
       <pre class="logbox" id="logText"></pre>
     </section>
 
     <section class="view hidden" id="view-settings">
       <div class="card">
-        <h3>Sunucu Profilleri</h3>
+        <h3><span data-icon="sliders"></span>Sunucu Profilleri</h3>
         <ul class="list" id="profileList"></ul>
         <div class="row">
           <input type="text" id="newProfileName" maxlength="32" placeholder="Yeni profil adı (ör. Modlu Paket)" />
@@ -474,7 +527,7 @@
     </section>
     <section class="view hidden" id="view-players">
       <div class="row">
-        <h3>Çevrimiçi Oyuncular</h3>
+        <h3><span data-icon="users"></span>Çevrimiçi Oyuncular</h3>
         <div class="spacer"></div>
         <button class="btn ghost sm" id="plRefresh">Yenile</button>
         <button class="btn ghost sm" id="sparkInstall">Spark Kur</button>
@@ -488,7 +541,10 @@
     </section>
 
     <section class="view hidden" id="view-modpacks">
-      <h3>Hazır Mod Paketleri (Modrinth)</h3>
+      <h3><span data-icon="box"></span>Hazır Mod Paketleri (Modrinth)</h3>
+      <button class="sponsor-typing" data-ext="vexarisUtm" title="vexaris.net · CraftMind sponsoru">
+        <span class="sponsor-prefix">Sponsor</span><span class="sponsor-text"></span><span class="caret"></span>
+      </button>
       <div class="row">
         <input type="text" id="mpQuery" placeholder="Örn: Cobblemon, Better MC, All The Mods" />
         <button class="btn primary sm" id="mpSearch">Ara</button>
@@ -507,7 +563,7 @@
 
     <section class="view hidden" id="view-discord">
       <div class="card">
-        <h3>Discord Entegrasyonu</h3>
+        <h3><span data-icon="chat"></span>Discord Entegrasyonu</h3>
         <div class="muted" style="font-size:12px" id="dcStatus"></div>
         <div class="form-row"><label for="dcWebhook">Webhook URL</label><input type="password" id="dcWebhook" placeholder="Değiştirmek için yeni URL girin" /></div>
         <div class="form-row"><label for="dcToken">Bot Token</label><input type="password" id="dcToken" placeholder="Değiştirmek için yeni token girin" /></div>

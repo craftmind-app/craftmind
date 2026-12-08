@@ -7,6 +7,7 @@ module.exports = {
   DISCORD_CLIENT_ID: "1579157105590534269",
   HOSTING_URL: "https://craftmind-app.xyz/hosting",
   AI_PARTNER_URL: "https://vexaris.net",
+  VEXARIS_PANEL_URL: "https://vexaris.net/?utm_source=craftmind&utm_medium=panel&utm_campaign=app",
   SUPPORT_URL: "https://craftmind-app.xyz/destek",
   SERVER_PORT: 25565,
   USER_AGENT: "CraftMind/1.3.0",

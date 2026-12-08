@@ -33,6 +33,34 @@ document.querySelectorAll(".nav-btn").forEach((b) =>
   })
 );
 
+/* ---------- Animasyonlu sponsor yazısı ---------- */
+
+const SPONSOR_PHRASES = [
+  "VEXARIS.NET ile sunucun 7/24 yayında kalsın",
+  "Yüksek performanslı Minecraft hosting",
+  "Tek tıkla kurulum, anında aktif sunucu",
+];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function typeSponsor(el) {
+  let i = 0;
+  for (;;) {
+    const phrase = SPONSOR_PHRASES[i % SPONSOR_PHRASES.length];
+    for (let c = 1; c <= phrase.length; c++) {
+      el.textContent = phrase.slice(0, c);
+      await sleep(42);
+    }
+    await sleep(2400);
+    for (let c = phrase.length; c >= 0; c--) {
+      el.textContent = phrase.slice(0, c);
+      await sleep(14);
+    }
+    await sleep(400);
+    i++;
+  }
+}
+document.querySelectorAll(".sponsor-text").forEach((el) => typeSponsor(el));
+
 /* ---------- Oyuncular ---------- */
 
 let lastPlayersKey = "";
@@ -136,6 +164,13 @@ setInterval(() => {
 
 let pickedPack = null;
 
+function fmtCount(n) {
+  if (n == null) return "";
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "B";
+  return String(n);
+}
+
 async function searchPacks() {
   const term = q("#mpQuery").value.trim();
   if (!term) return toast("Aranacak paket adı yazın", true);
@@ -150,15 +185,37 @@ async function searchPacks() {
   }
   for (const h of hits) {
     const li = document.createElement("li");
-    li.className = "selectable";
+    li.className = "mcard linkable";
+    if (h.icon_url) {
+      const img = document.createElement("img");
+      img.className = "micon";
+      img.src = h.icon_url;
+      img.alt = "";
+      img.loading = "lazy";
+      li.appendChild(img);
+    } else {
+      const av = document.createElement("div");
+      av.className = "micon mletter";
+      av.textContent = (h.title[0] || "?").toUpperCase();
+      li.appendChild(av);
+    }
+    const body = document.createElement("div");
+    body.className = "mbody";
     const t = document.createElement("div");
+    t.className = "mtitle";
     t.textContent = h.title;
-    t.style.fontWeight = "600";
-    const d = document.createElement("div");
-    d.className = "muted";
-    d.style.fontSize = "12px";
-    d.textContent = h.description.slice(0, 140);
-    li.append(t, d);
+    body.appendChild(t);
+    if (h.description) {
+      const d = document.createElement("div");
+      d.className = "mdesc";
+      d.textContent = h.description.slice(0, 140);
+      body.appendChild(d);
+    }
+    const m = document.createElement("div");
+    m.className = "mmeta";
+    m.textContent = `${fmtCount(h.downloads)} indirme · Modrinth`;
+    body.appendChild(m);
+    li.appendChild(body);
     li.addEventListener("click", () => pickPack(h));
     ul.appendChild(li);
   }

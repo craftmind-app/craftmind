@@ -44,6 +44,7 @@ async function search(query) {
     title: h.title,
     description: h.description || "",
     downloads: h.downloads,
+    icon_url: h.icon_url || null,
   }));
 }
 
