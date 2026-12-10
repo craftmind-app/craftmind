@@ -1,5 +1,5 @@
 module.exports = {
-  APP_VERSION: "1.3.0",
+  APP_VERSION: "1.4.0",
   WORKER_URL: "https://craftmind-api.erendev.workers.dev",
   GITHUB_REPO: "craftmind-app/craftmind",
   SITE_URL: "https://craftmind-app.xyz/",
