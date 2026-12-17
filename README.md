@@ -25,7 +25,7 @@
 * ⚡ **10 Saniyede Otomatik Kurulum:** PaperMC, Purpur ve Vanilla çekirdeklerini doğru Java sürümüyle otomatik indirir ve yapılandırır.
 * 🌐 **Port Açmak Yok (Girişsiz TCP Tüneli):** Modem arayüzüne girmeden veya Hamachi kullanmadan arkadaşlarının bağlanabileceği IP adresini tek tıkla oluşturur.
 * 🤖 **AI Admin & Konsol Asistanı:** Doğal dille oyun içi komutlar çalıştır (`"herkese elmas kılıç ver"` -> `/give @a diamond_sword`), eklenti kur veya konsol çökme loglarını anında analiz edip çöz.
-* 🧠 **Akıllı RAM Yönetimi:** Tauri ve Rust mimarisi sayesinde arka planda neredeyse hiç kaynak tüketmez; sistem belleğinin tamamını sunucuna bırakır.
+
 
 ---
 
