@@ -87,7 +87,7 @@ jobs:
       # Apple Developer sertifikası yok: imzasız derleme.
       # Kullanıcı ilk açılışta Gatekeeper uyarısı görür (sağ tık > Aç).
       - name: macOS derle (yayınlamadan)
-        run: npx electron-builder --mac dmg zip --publish never
+        run: npx electron-builder --mac dmg zip --x64 --arm64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
