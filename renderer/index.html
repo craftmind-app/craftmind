@@ -264,24 +264,6 @@
     .mdesc { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
     .mmeta { font-size: 12px; font-family: ui-monospace, monospace; color: var(--muted); }
 
-    /* Animasyonlu sponsor yazısı */
-    .sponsor-typing {
-      align-self: flex-start; display: inline-flex; align-items: center;
-      background: rgba(16, 185, 129, .07); border: 1px solid var(--accent-dk);
-      color: var(--accent-hi); border-radius: 999px; padding: 7px 14px;
-      font: inherit; font-size: 13px; cursor: pointer;
-      transition: background .15s ease, transform .12s ease;
-    }
-    .sponsor-typing:hover { background: rgba(16, 185, 129, .16); transform: translateY(-1px); }
-    .sponsor-prefix {
-      color: var(--muted); margin-right: 8px; font-size: 11px;
-      text-transform: uppercase; letter-spacing: .05em;
-    }
-    .caret {
-      width: 2px; height: 14px; background: var(--accent-hi);
-      margin-left: 3px; animation: blink 1s steps(1) infinite;
-    }
-    @keyframes blink { 50% { opacity: 0; } }
 
     .toast {
       position: fixed; bottom: 20px; right: 20px;
@@ -651,10 +633,6 @@
       <div class="tabs">
         <button class="tab active" data-store-tab="installed">Kurulu</button>
         <button class="tab" data-store-tab="discover">Keşfet</button>
-        <div class="spacer"></div>
-        <button class="sponsor-typing" data-ext="vexarisUtm" title="vexaris.net · CraftMind sponsoru">
-          <span class="sponsor-prefix">Sponsor</span><span class="sponsor-text"></span><span class="caret"></span>
-        </button>
       </div>
       <div id="storeInstalled" class="mcard-list"></div>
       <div id="storeDiscover" class="hidden" style="display:flex;flex-direction:column;gap:14px;">

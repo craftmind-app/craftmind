@@ -31,34 +31,6 @@ document.querySelectorAll(".nav-btn").forEach((b) =>
   })
 );
 
-/* ---------- Animasyonlu sponsor yazısı ---------- */
-
-const SPONSOR_PHRASES = [
-  "VEXARIS.NET ile sunucun 7/24 yayında kalsın",
-  "Yüksek performanslı Minecraft hosting",
-  "Tek tıkla kurulum, anında aktif sunucu",
-];
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function typeSponsor(el) {
-  let i = 0;
-  for (;;) {
-    const phrase = SPONSOR_PHRASES[i % SPONSOR_PHRASES.length];
-    for (let c = 1; c <= phrase.length; c++) {
-      el.textContent = phrase.slice(0, c);
-      await sleep(42);
-    }
-    await sleep(2400);
-    for (let c = phrase.length; c >= 0; c--) {
-      el.textContent = phrase.slice(0, c);
-      await sleep(14);
-    }
-    await sleep(400);
-    i++;
-  }
-}
-document.querySelectorAll(".sponsor-text").forEach((el) => typeSponsor(el));
-
 /* ---------- Oyuncular (kompakt liste) ---------- */
 
 let lastPlayersKey = "";
