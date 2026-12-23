@@ -1,4 +1,4 @@
-name: Build Windows
+name: Build & Release
 
 on:
   push:
@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   build-win:
+    name: Windows (.exe)
     runs-on: windows-latest
-
     steps:
       - name: Kodu indir
         uses: actions/checkout@v4
@@ -25,31 +25,146 @@ jobs:
       - name: Bağımlılıkları kur
         run: npm install
 
-      - name: Windows .exe derle (yayınlamadan)
+      - name: Windows derle (yayınlamadan)
         run: npx electron-builder --win nsis --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
-      - name: SHA256SUMS.txt üret
-        shell: pwsh
-        run: |
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $exes = Get-ChildItem dist -Filter *.exe
-          if (-not $exes) { throw "dist içinde .exe bulunamadı" }
-          $lines = $exes | ForEach-Object {
-            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-            "$h  $($_.Name)  $version"
-          }
-          Set-Content -Path dist/SHA256SUMS.txt -Value $lines -Encoding ascii
-          Get-Content dist/SHA256SUMS.txt
-
       - name: Derlemeyi yükle
         uses: actions/upload-artifact@v4
         with:
-          name: CraftMind-Windows
+          name: build-win
           path: |
             dist/*.exe
             dist/*.blockmap
             dist/latest.yml
-            dist/SHA256SUMS.txt
+            dist/win-unpacked/CraftMind.exe
           if-no-files-found: error
+
+  build-linux:
+    name: Linux (.AppImage)
+    # Eski ubuntu: AppImage'ın daha eski glibc'li dağıtımlarda da çalışması için
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Bağımlılıkları kur
+        run: npm install
+
+      - name: Linux derle (yayınlamadan)
+        run: npx electron-builder --linux AppImage --publish never
+
+      - name: Derlemeyi yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-linux
+          path: |
+            dist/*.AppImage
+            dist/latest-linux.yml
+          if-no-files-found: error
+
+  build-mac:
+    name: macOS (.dmg + .zip)
+    runs-on: macos-14
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Bağımlılıkları kur
+        run: npm install
+
+      # Apple Developer sertifikası yok: imzasız derleme.
+      # Kullanıcı ilk açılışta Gatekeeper uyarısı görür (sağ tık > Aç).
+      - name: macOS derle (yayınlamadan)
+        run: npx electron-builder --mac dmg zip --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Derlemeyi yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-mac
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.blockmap
+            dist/latest-mac.yml
+            dist/mac/CraftMind.app/Contents/MacOS/CraftMind
+            dist/mac-arm64/CraftMind.app/Contents/MacOS/CraftMind
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [build-win, build-linux, build-mac]
+    runs-on: ubuntu-22.04
+    # Sadece tag push'larında release oluştur (workflow_dispatch'te yalnızca artifact üretilir)
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Kodu indir (sürüm kontrolü için)
+        uses: actions/checkout@v4
+
+      - name: Tag ile package.json sürümünü karşılaştır
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
+            echo "Sürüm uyuşmazlığı: package.json=$PKG_VERSION, tag=$TAG_VERSION"
+            exit 1
+          fi
+
+      # Her artifact kendi klasörüne iner: dist/build-win/, dist/build-linux/, dist/build-mac/
+      - name: Derlemeleri indir
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Release klasörünü hazırla
+        run: |
+          mkdir -p release
+          shopt -s nullglob
+          # Kullanıcıya sunulacak dosyalar (unpacked binary'ler buraya girmez)
+          for f in dist/build-win/*.exe dist/build-win/*.blockmap dist/build-win/latest.yml \
+                   dist/build-linux/*.AppImage dist/build-linux/latest-linux.yml \
+                   dist/build-mac/*.dmg dist/build-mac/*.zip dist/build-mac/*.blockmap dist/build-mac/latest-mac.yml; do
+            cp "$f" release/
+          done
+          ls -la release
+
+      - name: SHA256SUMS.txt üret
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          shopt -s nullglob
+          : > release/SHA256SUMS.txt
+          # İstemci çalışan binary'nin hash'ini gönderir: Linux AppImage, Windows ve macOS için çalışan binary.
+          for f in dist/build-win/*.exe dist/build-linux/*.AppImage \
+                   dist/build-mac/*.dmg dist/build-mac/*.zip \
+                   dist/build-win/win-unpacked/CraftMind.exe \
+                   dist/build-mac/mac/CraftMind.app/Contents/MacOS/CraftMind \
+                   dist/build-mac/mac-arm64/CraftMind.app/Contents/MacOS/CraftMind; do
+            [ -e "$f" ] || { echo "Eksik dosya: $f"; exit 1; }
+            H=$(sha256sum "$f" | cut -d' ' -f1)
+            echo "$H  $(basename "$f")  $VERSION" >> release/SHA256SUMS.txt
+          done
+          cat release/SHA256SUMS.txt
+
+      - name: GitHub Release oluştur
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: CraftMind ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: release/*
