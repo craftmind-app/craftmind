@@ -87,7 +87,7 @@ jobs:
       # Apple Developer sertifikası yok: imzasız derleme.
       # Kullanıcı ilk açılışta Gatekeeper uyarısı görür (sağ tık > Aç).
       - name: macOS derle (yayınlamadan)
-        run: npx electron-builder --mac dmg zip --x64 --arm64 --publish never
+        run: npx electron-builder --mac dmg zip --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
@@ -100,7 +100,6 @@ jobs:
             dist/*.zip
             dist/*.blockmap
             dist/latest-mac.yml
-            dist/mac/CraftMind.app/Contents/MacOS/CraftMind
             dist/mac-arm64/CraftMind.app/Contents/MacOS/CraftMind
           if-no-files-found: error
 
@@ -152,7 +151,6 @@ jobs:
           for f in dist/build-win/*.exe dist/build-linux/*.AppImage \
                    dist/build-mac/*.dmg dist/build-mac/*.zip \
                    dist/build-win/win-unpacked/CraftMind.exe \
-                   dist/build-mac/mac/CraftMind.app/Contents/MacOS/CraftMind \
                    dist/build-mac/mac-arm64/CraftMind.app/Contents/MacOS/CraftMind; do
             [ -e "$f" ] || { echo "Eksik dosya: $f"; exit 1; }
             H=$(sha256sum "$f" | cut -d' ' -f1)
