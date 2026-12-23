@@ -3,8 +3,8 @@ const crypto = require("crypto");
 const { app } = require("electron");
 const C = require("./config");
 
-// Linux'ta çalışan AppImage'ın SHA256 özeti (GitHub release asset digest'i ile birebir karşılaştırılır).
-// Windows'ta kurulu exe, installer ile aynı dosya olmadığı için null döner ve kontrol atlanır.
+// Çalışan uygulamanın SHA256 özeti. Release'teki SHA256SUMS.txt ile eşleştirilir.
+// Linux'ta AppImage dosyası (APPIMAGE), Windows ve macOS'ta çalışan binary (process.execPath).
 let localHash;
 function hashFile(file) {
   return new Promise((resolve, reject) => {
@@ -18,10 +18,10 @@ function hashFile(file) {
 async function getSha256() {
   if (localHash !== undefined) return localHash;
   localHash = null;
-  const appimage = process.env.APPIMAGE;
-  if (!app.isPackaged || !appimage) return localHash;
+  if (!app.isPackaged) return localHash;
+  const target = process.env.APPIMAGE || process.execPath;
   try {
-    localHash = await hashFile(appimage);
+    localHash = await hashFile(target);
   } catch {
     localHash = null;
   }

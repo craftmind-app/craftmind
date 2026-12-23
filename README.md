@@ -8,7 +8,7 @@
 
   <p>
     <a href="https://craftmind-app.xyz"><strong>🌐 Resmi Web Sitesi (craftmind-app.xyz)</strong></a> •
-    <a href="https://github.com/craftmind-app/craftmind/releases"><strong>⬇️ İndir (Windows & Linux)</strong></a> •
+    <a href="https://github.com/craftmind-app/craftmind/releases"><strong>⬇️ İndir (Windows, Linux & macOS)</strong></a> •
     <a href="#lisans--license"><strong>⚖️ Lisans</strong></a>
   </p>
 
@@ -36,6 +36,7 @@ En güncel kararlı sürümü işletim sistemine göre **[Releases](https://gith
 | İşletim Sistemi | Dosya Formatı | Kurulum Notu |
 | :--- | :--- | :--- |
 | **Windows (10/11)** | `.exe` | İndirip doğrudan çalıştırın. |
+| **macOS (Intel / Apple Silicon)** | `.dmg` veya `.zip` | İmzasız uygulama: ilk açılışta sağ tık > Aç. |
 | **Linux (x86_64)** | `.AppImage` | `chmod +x CraftMind*.AppImage` komutuyla çalıştırma izni verip başlatın. |
 
 ---

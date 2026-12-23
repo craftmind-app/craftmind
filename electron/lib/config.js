@@ -1,5 +1,5 @@
 module.exports = {
-  APP_VERSION: "1.4.0",
+  APP_VERSION: "1.5.0",
   WORKER_URL: "https://craftmind-api.erendev.workers.dev",
   GITHUB_REPO: "craftmind-app/craftmind",
   SITE_URL: "https://craftmind-app.xyz/",
@@ -10,6 +10,6 @@ module.exports = {
   VEXARIS_PANEL_URL: "https://vexaris.net/?utm_source=craftmind&utm_medium=panel&utm_campaign=app",
   SUPPORT_URL: "https://craftmind-app.xyz/destek",
   SERVER_PORT: 25565,
-  USER_AGENT: "CraftMind/1.4.0",
+  USER_AGENT: "CraftMind/1.5.0",
   DEFAULT_VERSION: "1.20.4",
 };
