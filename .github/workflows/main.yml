@@ -71,7 +71,7 @@ jobs:
 
   build-mac:
     name: macOS (.dmg + .zip)
-    runs-on: macos-14
+    runs-on: macos-13
     steps:
       - name: Kodu indir
         uses: actions/checkout@v4
@@ -84,10 +84,11 @@ jobs:
       - name: Bağımlılıkları kur
         run: npm install
 
+      # macos-13 (Intel) runner: arm64 binary'si çapraz derlenir (--arm64).
       # Apple Developer sertifikası yok: imzasız derleme.
       # Kullanıcı ilk açılışta Gatekeeper uyarısı görür (sağ tık > Aç).
       - name: macOS derle (yayınlamadan)
-        run: npx electron-builder --mac dmg zip --publish never
+        run: npx electron-builder --mac dmg zip --x64 --arm64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
