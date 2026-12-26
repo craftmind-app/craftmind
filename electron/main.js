@@ -321,7 +321,12 @@ function updatePresence() {
     logAction(`Discord durumu hazırlanamadı: ${err.message}`);
     return;
   }
-  rpc.setActivity(activity).catch((err) => {
+  const user = rpc.user;
+  if (!user) {
+    logAction("Discord kullanıcı bilgisi henüz hazır değil");
+    return;
+  }
+  user.setActivity(activity).catch((err) => {
     logAction(`Discord durumu güncellenemedi: ${err?.message || err}`);
   });
 }
