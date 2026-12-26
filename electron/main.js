@@ -242,42 +242,88 @@ server.init({
 });
 backups.init({ log: logAction });
 
-function initRPC() {
-  if (C.DISCORD_CLIENT_ID.startsWith("YOUR_")) return;
+let rpcRetryTimer = null;
+let rpcConnecting = false;
+let rpcErrorLogged = false;
+
+function scheduleRPCRetry() {
+  if (rpcRetryTimer) return;
+  rpcRetryTimer = setTimeout(() => {
+    rpcRetryTimer = null;
+    connectRPC();
+  }, 15000);
+}
+
+function connectRPC() {
+  const clientId = C.DISCORD_CLIENT_ID;
+  if (!clientId || clientId.startsWith("YOUR_")) return;
+  if (rpcConnecting || rpcReady) return;
+  rpcConnecting = true;
+
+  let client;
   try {
     const { Client } = require("@xhayper/discord-rpc");
-    rpc = new Client({ clientId: C.DISCORD_CLIENT_ID });
-    rpc.on("ready", () => {
-      rpcReady = true;
-      updatePresence();
-    });
-    rpc.on("disconnected", () => {
-      rpcReady = false;
-    });
-    rpc.login().catch(() => {
-      rpc = null;
-    });
-  } catch {
-    rpc = null;
+    client = new Client({ clientId });
+  } catch (err) {
+    rpcConnecting = false;
+    logAction(`Discord RPC başlatılamadı: ${err.message}`);
+    return;
   }
+  rpc = client;
+
+  client.on("ready", () => {
+    rpcReady = true;
+    rpcConnecting = false;
+    rpcErrorLogged = false;
+    updatePresence();
+  });
+
+  client.on("disconnected", () => {
+    rpcReady = false;
+    rpcConnecting = false;
+    rpc = null;
+    scheduleRPCRetry();
+  });
+
+  client.login().catch((err) => {
+    rpcConnecting = false;
+    rpc = null;
+    if (!rpcErrorLogged) {
+      rpcErrorLogged = true;
+      logAction(`Discord RPC bağlanamadı (Discord açık mı?): ${err?.message || err}`);
+    }
+    scheduleRPCRetry();
+  });
+}
+
+function initRPC() {
+  connectRPC();
 }
 
 function updatePresence() {
   if (!rpc || !rpcReady) return;
+  let activity;
   try {
     const profile = profiles.active();
+    const version = profile?.version ?? "";
     const startedAt = server.getStartedAt();
     if (server.isRunning() && startedAt) {
-      rpc.setActivity({
-        details: `CraftMind ile ${profile.version} Sunucusunu Yönetiyor`,
+      activity = {
+        details: `CraftMind ile ${version} Sunucusunu Yönetiyor`,
         startTimestamp: startedAt,
         largeImageKey: "craftmind",
         largeImageText: "CraftMind",
-      });
+      };
     } else {
-      rpc.setActivity({ details: "CraftMind", state: "Sunucu kapalı", largeImageKey: "craftmind", largeImageText: "CraftMind" });
+      activity = { details: "CraftMind", state: "Sunucu kapalı", largeImageKey: "craftmind", largeImageText: "CraftMind" };
     }
-  } catch {}
+  } catch (err) {
+    logAction(`Discord durumu hazırlanamadı: ${err.message}`);
+    return;
+  }
+  rpc.setActivity(activity).catch((err) => {
+    logAction(`Discord durumu güncellenemedi: ${err?.message || err}`);
+  });
 }
 
 function currentStatus() {
@@ -603,6 +649,8 @@ if (!gotLock) {
   app.on("before-quit", (e) => {
     isQuitting = true;
     stopTunnel();
+    if (rpcRetryTimer) { clearTimeout(rpcRetryTimer); rpcRetryTimer = null; }
+    try { rpc?.destroy(); } catch {}
     // before-quit async beklemez: sunucu çalışıyorken çıkış, java sürecini
     // kaydetmeden öldürür. Önce güvenli durdur, sonra çık.
     if (server.isRunning() && !stoppingForQuit) {
